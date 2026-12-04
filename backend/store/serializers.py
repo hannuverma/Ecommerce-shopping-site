@@ -2,6 +2,19 @@ from rest_framework import serializers
 from . import models
 
 
+def _resolve_image_field_url(image_field):
+    """Return a clean public URL for Cloudinary/local storage or literal paths."""
+    if not image_field:
+        return None
+    raw = str(image_field)
+    if raw.startswith(("http://", "https://", "/images/")):
+        return raw
+    try:
+        return image_field.url
+    except Exception:
+        return raw
+
+
 class CategorySerializer(serializers.ModelSerializer):
     subcategories = serializers.SerializerMethodField()
 
@@ -45,6 +58,11 @@ class ProductImageSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id"]
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["image_url"] = _resolve_image_field_url(instance.image_url)
+        return data
+
 
 class ProductVariantSerializer(serializers.ModelSerializer):
     color_detail = ColorSerializer(source="color", read_only=True)
@@ -72,10 +90,12 @@ class ProductVariantSerializer(serializers.ModelSerializer):
 
 
 class ProductListSerializer(serializers.ModelSerializer):
-    """Lightweight serializer for product catalog / grid cards."""
+    """Catalog serializer including swatches/variants and specs for storefront cards."""
     category = CategorySerializer(read_only=True)
     product_type_display = serializers.CharField(source="get_product_type_display", read_only=True)
     primary_image = serializers.SerializerMethodField()
+    variants = ProductVariantSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(many=True, read_only=True)
 
     class Meta:
         model = models.Product
@@ -86,18 +106,27 @@ class ProductListSerializer(serializers.ModelSerializer):
             "product_type",
             "product_type_display",
             "category",
-            "base_price",
+            "description",
             "material",
+            "care_instructions",
+            "base_price",
+            "dimensions",
+            "closure_type",
+            "fill_material",
             "warmth_rating",
+            "thread_count",
             "is_active",
             "primary_image",
+            "images",
+            "variants",
             "created_at",
         ]
 
     def get_primary_image(self, obj):
-        img = obj.images.filter(is_primary=True).first() or obj.images.first()
-        if img and img.image_url:
-            return str(img.image_url)
+        images = list(obj.images.all())
+        img = next((i for i in images if i.is_primary), None) or (images[0] if images else None)
+        if img:
+            return _resolve_image_field_url(img.image_url)
         return None
 
 
@@ -105,6 +134,7 @@ class ProductDetailSerializer(serializers.ModelSerializer):
     """Full detail serializer for single product pages (Handbags & Comforters)."""
     category = CategorySerializer(read_only=True)
     product_type_display = serializers.CharField(source="get_product_type_display", read_only=True)
+    primary_image = serializers.SerializerMethodField()
     variants = ProductVariantSerializer(many=True, read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
 
@@ -122,6 +152,7 @@ class ProductDetailSerializer(serializers.ModelSerializer):
             "care_instructions",
             "base_price",
             "is_active",
+            "primary_image",
             # Handbag-specific
             "dimensions",
             "closure_type",
@@ -134,6 +165,13 @@ class ProductDetailSerializer(serializers.ModelSerializer):
             "variants",
             "images",
         ]
+
+    def get_primary_image(self, obj):
+        images = list(obj.images.all())
+        img = next((i for i in images if i.is_primary), None) or (images[0] if images else None)
+        if img:
+            return _resolve_image_field_url(img.image_url)
+        return None
 
 
 class ProductWriteSerializer(serializers.ModelSerializer):

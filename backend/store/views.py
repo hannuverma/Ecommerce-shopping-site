@@ -36,7 +36,11 @@ class ProductViewSet(viewsets.ModelViewSet):
     - GET /store/products/<id>/variants/ : List variants for product
     - GET /store/products/<id>/images/ : List images for product
     """
-    queryset = models.Product.objects.select_related("category").prefetch_related("variants", "images").all()
+    queryset = (
+        models.Product.objects.select_related("category")
+        .prefetch_related("variants__color", "variants__size", "images__color")
+        .all()
+    )
     permission_classes = [IsAdminOrReadOnly]
     lookup_field = "id"
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]

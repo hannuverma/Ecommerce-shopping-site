@@ -23,7 +23,7 @@ async function request(path, options = {}) {
     } catch {
       errorData = { detail: res.statusText };
     }
-    const err = new Error(errorData.detail || "Request failed");
+    const err = new Error(errorData.detail || `Request failed (${res.status})`);
     err.status = res.status;
     err.data = errorData;
     throw err;
@@ -34,7 +34,7 @@ async function request(path, options = {}) {
 }
 
 export const storeApi = {
-  getProducts: (params = {}) => {
+  getProducts: (params = {}, options = {}) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== "" && v !== "ALL") {
@@ -42,12 +42,12 @@ export const storeApi = {
       }
     });
     const query = qs.toString();
-    return request(`/store/products/${query ? `?${query}` : ""}`);
+    return request(`/store/products/${query ? `?${query}` : ""}`, options);
   },
-  getProductDetail: (id) => request(`/store/products/${id}/`),
-  getCategories: () => request("/store/categories/"),
-  getColors: () => request("/store/colors/"),
-  getSizes: () => request("/store/sizes/"),
+  getProductDetail: (id, options = {}) => request(`/store/products/${id}/`, options),
+  getCategories: (options = {}) => request("/store/categories/", options),
+  getColors: (options = {}) => request("/store/colors/", options),
+  getSizes: (options = {}) => request("/store/sizes/", options),
 };
 
 export const authApi = {
@@ -77,6 +77,7 @@ export const authApi = {
 
 export function resolveImageUrl(url) {
   if (!url) return null;
+  if (url.startsWith("//")) return `https:${url}`;
   if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("/images/")) {
     return url;
   }

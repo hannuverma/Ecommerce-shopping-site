@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, SlidersHorizontal, X, Sparkles } from "lucide-react";
+import { Search, SlidersHorizontal, X, Sparkles, RefreshCw, AlertCircle } from "lucide-react";
 import ProductCard from "./ProductCard";
 
 const TYPE_TABS = [
@@ -23,7 +23,8 @@ export default function CatalogSection({
   onWarmthFilterChange,
   searchInputRef,
   loading,
-  isLiveBackend,
+  apiError,
+  onRetry,
   wishlist,
   onToggleWishlist,
   onQuickView,
@@ -72,15 +73,15 @@ export default function CatalogSection({
                 style={{
                   padding: "0.15rem 0.55rem",
                   borderRadius: "999px",
-                  backgroundColor: isLiveBackend
-                    ? "rgba(94, 107, 92, 0.14)"
-                    : "rgba(166, 109, 79, 0.12)",
-                  color: isLiveBackend ? "var(--accent-sage)" : "var(--accent-cognac)",
+                  backgroundColor: apiError
+                    ? "rgba(181, 75, 75, 0.12)"
+                    : "rgba(94, 107, 92, 0.14)",
+                  color: apiError ? "#b54b4b" : "var(--accent-sage)",
                   fontSize: "0.62rem",
                   letterSpacing: "0.12em",
                 }}
               >
-                {isLiveBackend ? "● Live API" : "● Curated Preview"}
+                {apiError ? "● API Unreachable" : loading ? "● Syncing API" : "● Live Store API"}
               </span>
             </div>
             <div
@@ -95,18 +96,20 @@ export default function CatalogSection({
               <h2 style={{ fontSize: "clamp(1.95rem, 4vw, 3.1rem)", fontWeight: 400 }}>
                 Seasonal Editions
               </h2>
-              <AnimatePresence mode="wait">
-                <motion.span
-                  key={products.length}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.22 }}
-                  style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}
-                >
-                  {products.length} {products.length === 1 ? "piece" : "pieces"}
-                </motion.span>
-              </AnimatePresence>
+              {!loading && !apiError && (
+                <AnimatePresence mode="wait">
+                  <motion.span
+                    key={products.length}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22 }}
+                    style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}
+                  >
+                    {products.length} {products.length === 1 ? "piece" : "pieces"}
+                  </motion.span>
+                </AnimatePresence>
+              )}
             </div>
           </motion.div>
 
@@ -300,6 +303,38 @@ export default function CatalogSection({
               </motion.div>
             ))}
           </div>
+        ) : apiError && products.length === 0 ? (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            style={{
+              textAlign: "center",
+              padding: "clamp(2.5rem, 6vw, 4.5rem) 1.5rem",
+              backgroundColor: "var(--bg-elevated)",
+              borderRadius: "20px",
+              border: "1px dashed rgba(181, 75, 75, 0.35)",
+            }}
+          >
+            <AlertCircle
+              size={28}
+              style={{ marginInline: "auto", color: "#b54b4b", marginBottom: "0.85rem" }}
+            />
+            <h3 style={{ fontSize: "clamp(1.45rem, 3vw, 1.75rem)", fontWeight: 400 }}>
+              Unable to reach Store API
+            </h3>
+            <p style={{ color: "var(--text-secondary)", marginTop: "0.4rem", marginBottom: "1.4rem", fontSize: "0.9rem" }}>
+              {apiError} Ensure your Django backend server is running.
+            </p>
+            <motion.button
+              whileTap={{ scale: 0.96 }}
+              type="button"
+              onClick={onRetry}
+              className="btn-primary btn-sheen"
+            >
+              <RefreshCw size={15} />
+              <span>Retry Connection</span>
+            </motion.button>
+          </motion.div>
         ) : products.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -317,19 +352,33 @@ export default function CatalogSection({
               style={{ marginInline: "auto", color: "var(--accent-cognac)", marginBottom: "0.85rem" }}
             />
             <h3 style={{ fontSize: "clamp(1.45rem, 3vw, 1.75rem)", fontWeight: 400 }}>
-              No matching atelier pieces
+              {hasFilters ? "No matching atelier pieces" : "Archive catalog is currently empty"}
             </h3>
             <p style={{ color: "var(--text-secondary)", marginTop: "0.4rem", marginBottom: "1.4rem", fontSize: "0.9rem" }}>
-              Try clearing your search query or viewing all handbags and comforters.
+              {hasFilters
+                ? "Try clearing your search query or viewing all handbags and comforters."
+                : "Seed or add products in your Django backend store catalog to populate this view."}
             </p>
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              type="button"
-              onClick={clearAllFilters}
-              className="btn-primary btn-sheen"
-            >
-              View Complete Collection
-            </motion.button>
+            {hasFilters ? (
+              <motion.button
+                whileTap={{ scale: 0.96 }}
+                type="button"
+                onClick={clearAllFilters}
+                className="btn-primary btn-sheen"
+              >
+                View Complete Collection
+              </motion.button>
+            ) : (
+              <motion.button
+                whileTap={{ scale: 0.96 }}
+                type="button"
+                onClick={onRetry}
+                className="btn-primary btn-sheen"
+              >
+                <RefreshCw size={15} />
+                <span>Refresh Catalog</span>
+              </motion.button>
+            )}
           </motion.div>
         ) : (
           <motion.div layout className="product-grid">

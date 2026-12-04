@@ -13,8 +13,12 @@ import CartDrawer from "./components/CartDrawer";
 import AuthModal from "./components/AuthModal";
 import Footer from "./components/Footer";
 
-import { storeApi, authApi } from "./api/client";
-import { CURATED_PRODUCTS, CURATED_CATEGORIES } from "./data/curatedCatalog";
+import { authApi } from "./api/client";
+import {
+  fetchCuratedCategories,
+  fetchCuratedProducts,
+  fetchProductDetail,
+} from "./data/curatedCatalog";
 
 export default function App() {
   const { scrollYProgress } = useScroll();
@@ -24,10 +28,11 @@ export default function App() {
     restDelta: 0.001,
   });
 
-  const [products, setProducts] = useState(CURATED_PRODUCTS);
-  const [categories, setCategories] = useState(CURATED_CATEGORIES);
-  const [isLiveBackend, setIsLiveBackend] = useState(false);
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   // Filters
   const [activeType, setActiveType] = useState("ALL");
@@ -70,33 +75,41 @@ export default function App() {
     localStorage.setItem("velour_wishlist", JSON.stringify(wishlist));
   }, [wishlist]);
 
-  // Load store catalog & check auth token on mount
+  // Load store catalog dynamically from API
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
 
     async function loadStoreData() {
       try {
-        const [prodData, catData] = await Promise.all([
-          storeApi.getProducts(),
-          storeApi.getCategories(),
+        const [prodList, catList] = await Promise.all([
+          fetchCuratedProducts({}, controller.signal),
+          fetchCuratedCategories(controller.signal),
         ]);
 
-        const list = Array.isArray(prodData) ? prodData : prodData?.results || [];
-        const cats = Array.isArray(catData) ? catData : catData?.results || [];
-
-        if (active && list.length > 0) {
-          setProducts(list);
-          setIsLiveBackend(true);
+        if (!controller.signal.aborted) {
+          setProducts(prodList);
+          setCategories(catList);
+          setApiError(null);
         }
-        if (active && cats.length > 0) {
-          setCategories(cats);
+      } catch (err) {
+        if (err?.name !== "AbortError" && !controller.signal.aborted) {
+          setApiError(err?.message || "Unable to load catalog from API.");
         }
-      } catch {
-        // Gracefully remain on curated showcase if backend isn't running or empty
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
+
+    loadStoreData();
+
+    return () => controller.abort();
+  }, [reloadNonce]);
+
+  // Restore authenticated user session
+  useEffect(() => {
+    let active = true;
 
     async function loadUser() {
       const token = localStorage.getItem("velour_access_token");
@@ -109,13 +122,18 @@ export default function App() {
       }
     }
 
-    loadStoreData();
     loadUser();
 
     return () => {
       active = false;
     };
   }, []);
+
+  const handleRetryCatalog = () => {
+    setLoading(true);
+    setApiError(null);
+    setReloadNonce((n) => n + 1);
+  };
 
   const showToast = (message) => {
     setToast(message);
@@ -167,13 +185,13 @@ export default function App() {
 
   const handleOpenProduct = async (product) => {
     setActiveProduct(product);
-    if (isLiveBackend) {
-      try {
-        const fullDetail = await storeApi.getProductDetail(product.id);
-        setActiveProduct(fullDetail);
-      } catch {
-        // Keep initial product object if detail fetch fails
-      }
+    try {
+      const fullDetail = await fetchProductDetail(product.id);
+      setActiveProduct((current) =>
+        current?.id === product.id ? fullDetail : current
+      );
+    } catch {
+      // Retain initial API item if detail refresh fails
     }
   };
 
@@ -286,7 +304,8 @@ export default function App() {
             onWarmthFilterChange={setWarmthFilter}
             searchInputRef={searchInputRef}
             loading={loading}
-            isLiveBackend={isLiveBackend}
+            apiError={apiError}
+            onRetry={handleRetryCatalog}
             wishlist={wishlist}
             onToggleWishlist={handleToggleWishlist}
             onQuickView={handleOpenProduct}
