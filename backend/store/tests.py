@@ -16,6 +16,15 @@ LOCAL_MEDIA_STORAGES = {
 }
 
 
+LOCAL_TEST_CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "KEY_PREFIX": "zylnora-test",
+    }
+}
+
+
+@override_settings(CACHES=LOCAL_TEST_CACHES)
 class StoreAdminAPITests(APITestCase):
     def setUp(self):
         cache.clear()

@@ -3,7 +3,12 @@ const DEFAULT_HOST =
     ? "127.0.0.1"
     : "localhost";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || `http://${DEFAULT_HOST}:8000`;
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL !== undefined
+    ? import.meta.env.VITE_API_BASE_URL
+    : import.meta.env.DEV
+    ? `http://${DEFAULT_HOST}:8000`
+    : "";
 
 let refreshPromise = null;
 
