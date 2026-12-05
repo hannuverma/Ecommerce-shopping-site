@@ -59,7 +59,12 @@ class ProductViewSet(ProtectedDeleteMixin, StorePublicCacheMixin, viewsets.Model
     cache_prefix = "products"
     queryset = (
         models.Product.objects.select_related("category")
-        .prefetch_related("variants__color", "variants__size", "images__color")
+        .prefetch_related(
+            "category__subcategories",
+            "variants__color",
+            "variants__size",
+            "images__color",
+        )
         .all()
     )
     permission_classes = [IsAdminOrReadOnly]
@@ -455,7 +460,12 @@ def admin_bootstrap(request):
 
     products_qs = (
         models.Product.objects.select_related("category")
-        .prefetch_related("variants__color", "variants__size", "images__color")
+        .prefetch_related(
+            "category__subcategories",
+            "variants__color",
+            "variants__size",
+            "images__color",
+        )
         .order_by("-is_featured", "showcase_order", "-created_at")
     )
     categories_qs = models.Category.objects.prefetch_related("subcategories").order_by("name")
@@ -473,7 +483,8 @@ def admin_bootstrap(request):
         "showcase_settings": serializers.ShowcaseSettingsSerializer(settings_obj).data,
     }
     ttl = getattr(settings, "STORE_CACHE_TTL_CATALOG", 600)
-    cache.set(cache_key, payload, timeout=ttl)
+    write_key = f"store:admin:bootstrap:v{get_store_cache_version()}"
+    cache.set(write_key, payload, timeout=ttl)
 
     resp = Response(payload, status=status.HTTP_200_OK)
     resp["Cache-Control"] = "no-store"

@@ -69,7 +69,8 @@ def cached_public_response(prefix, request, producer, ttl=None):
 
     response = producer()
     if response.status_code == 200:
-        cache.set(key, response.data, timeout=cache_ttl)
+        write_key = build_store_cache_key(prefix, request)
+        cache.set(write_key, response.data, timeout=cache_ttl)
         response["X-Cache"] = "MISS"
         response["Cache-Control"] = "public, max-age=60"
     return response
