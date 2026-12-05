@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "cd frontend && pnpm install --frozen-lockfile && pnpm run build",
+  "buildCommand": "cd frontend && npx --yes pnpm@12.14.0 install --frozen-lockfile && npx --yes pnpm@12.14.0 run build",
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/index.py": {
