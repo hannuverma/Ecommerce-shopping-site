@@ -1,2 +1,13 @@
-.venv
-.vscode
+.venv/
+.vscode/
+**/__pycache__/
+*.py[cod]
+.env
+**/.env
+**/.env.*
+!**/.env.example
+backend/db.sqlite3
+backend/media/
+backend/staticfiles/
+frontend/node_modules/
+frontend/dist/
