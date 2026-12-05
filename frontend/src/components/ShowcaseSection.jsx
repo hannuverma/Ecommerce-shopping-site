@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Sparkles, ArrowRight, ExternalLink } from "lucide-react";
 import { resolveImageUrl } from "../api/client";
-import { getProductMarketplaces } from "../utils/marketplaces";
+import { getPrimaryMarketplace } from "../utils/marketplaces";
 
 export default function ShowcaseSection({
   products = [],
@@ -73,7 +73,7 @@ export default function ShowcaseSection({
           {items.map((product, idx) => {
             const firstVariant = product.variants?.[0] || null;
             const displayPrice = firstVariant?.effective_price || product.base_price || "0.00";
-            const marketplaces = getProductMarketplaces(product);
+            const primaryMarketplace = getPrimaryMarketplace(product);
             const imageUrl =
               resolveImageUrl(product.primary_image) ||
               resolveImageUrl(product.images?.[0]?.image_url) ||
@@ -137,41 +137,54 @@ export default function ShowcaseSection({
                       marginTop: "auto",
                       paddingTop: "1rem",
                       display: "flex",
-                      flexDirection: "column",
-                      gap: "0.55rem",
+                      alignItems: "center",
+                      gap: "0.5rem",
                     }}
                   >
-                    {marketplaces.length > 0 && (
-                      <div className="marketplace-chips-row" style={{ marginTop: 0 }}>
-                        {marketplaces.map((mp) => (
-                          <a
-                            key={mp.id}
-                            href={mp.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="marketplace-chip"
-                            style={{
-                              backgroundColor: mp.pillBg,
-                              color: mp.pillText,
-                              borderColor: mp.pillBorder,
-                            }}
-                          >
-                            <span>{mp.label}</span>
-                            <ExternalLink size={10} />
-                          </a>
-                        ))}
-                      </div>
+                    {primaryMarketplace ? (
+                      <motion.a
+                        whileTap={{ scale: 0.96 }}
+                        href={primaryMarketplace.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-primary btn-sheen"
+                        style={{
+                          flex: 1,
+                          padding: "0.68rem 0.9rem",
+                          fontSize: "0.74rem",
+                          textDecoration: "none",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <ExternalLink size={14} />
+                        <span>Buy Now</span>
+                      </motion.a>
+                    ) : (
+                      <motion.button
+                        whileTap={{ scale: 0.96 }}
+                        type="button"
+                        onClick={() => onQuickView(product)}
+                        className="btn-primary btn-sheen"
+                        style={{
+                          flex: 1,
+                          padding: "0.68rem 0.9rem",
+                          fontSize: "0.74rem",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <ExternalLink size={14} />
+                        <span>Buy Now</span>
+                      </motion.button>
                     )}
-
                     <motion.button
-                      whileTap={{ scale: 0.96 }}
+                      whileTap={{ scale: 0.94 }}
                       type="button"
                       onClick={() => onQuickView(product)}
-                      className="btn-primary btn-sheen"
-                      style={{ width: "100%", padding: "0.68rem 0.9rem", fontSize: "0.74rem", justifyContent: "center" }}
+                      className="btn-secondary"
+                      aria-label={`View ${product.name}`}
+                      style={{ padding: "0.68rem 0.85rem", fontSize: "0.74rem" }}
                     >
-                      <span>{marketplaces.length > 0 ? "Choose Storefront" : "View Piece"}</span>
-                      <ArrowRight size={14} />
+                      <ArrowRight size={15} />
                     </motion.button>
                   </div>
                 </div>

@@ -147,6 +147,19 @@ export const storeApi = {
   getShowcaseSettings: (options = {}) => request("/store/showcase-settings/", options),
   updateShowcaseSettings: (payload) =>
     request("/store/showcase-settings/", { method: "PATCH", body: JSON.stringify(payload) }),
+
+  // Admin Single-Request Bootstrap & Batch Reorder
+  getAdminBootstrap: (options = {}) => request("/store/admin/bootstrap/", options),
+  reorderShowcase: (orderedIds) =>
+    request("/store/products/reorder-showcase/", {
+      method: "POST",
+      body: JSON.stringify({ ordered_ids: orderedIds }),
+    }),
+  reorderAnnouncements: (orderedIds) =>
+    request("/store/announcements/reorder/", {
+      method: "POST",
+      body: JSON.stringify({ ordered_ids: orderedIds }),
+    }),
 };
 
 export const authApi = {

@@ -23,26 +23,21 @@ import {
 } from "lucide-react";
 import { storeApi, resolveImageUrl } from "../api/client";
 import { DEFAULT_SHOWCASE_SETTINGS } from "../data/curatedCatalog";
-import { MARKETPLACE_META, getProductMarketplaces } from "../utils/marketplaces";
+import { MARKETPLACE_META, getPrimaryMarketplace } from "../utils/marketplaces";
 
 const unwrapList = (res) => (Array.isArray(res) ? res : res?.results || []);
 
 async function fetchAdminBundle() {
-  const [prodRes, catRes, colRes, szRes, annRes, setRes] = await Promise.all([
-    storeApi.getProducts({ include_inactive: "true" }),
-    storeApi.getCategories(),
-    storeApi.getColors(),
-    storeApi.getSizes(),
-    storeApi.getAnnouncements({ all: "true" }),
-    storeApi.getShowcaseSettings(),
-  ]);
+  const res = await storeApi.getAdminBootstrap();
   return {
-    products: unwrapList(prodRes),
-    categories: unwrapList(catRes),
-    colors: unwrapList(colRes),
-    sizes: unwrapList(szRes),
-    announcements: unwrapList(annRes),
-    showcaseSettings: setRes ? { ...DEFAULT_SHOWCASE_SETTINGS, ...setRes } : null,
+    products: unwrapList(res?.products),
+    categories: unwrapList(res?.categories),
+    colors: unwrapList(res?.colors),
+    sizes: unwrapList(res?.sizes),
+    announcements: unwrapList(res?.announcements),
+    showcaseSettings: res?.showcase_settings
+      ? { ...DEFAULT_SHOWCASE_SETTINGS, ...res.showcase_settings }
+      : null,
   };
 }
 
@@ -60,7 +55,7 @@ function ProductEditor({
   sizes,
   onSaved,
   onCancel,
-  onReloadAll,
+  onCategoryCreated,
   onNotify,
 }) {
   const isNew = !product?.id;
@@ -122,7 +117,7 @@ function ProductEditor({
       setCategoryId(created.id);
       setNewCatName("");
       setShowNewCat(false);
-      await onReloadAll();
+      onCategoryCreated?.(created);
       onNotify(`Category "${created.name}" created`);
     } catch (err) {
       setError(err.message || "Failed to create category");
@@ -177,6 +172,23 @@ function ProductEditor({
     }
   };
 
+  const appendCreatedImage = (createdImg) => {
+    const baseImages = product.images || [];
+    const nextImages = [
+      ...(createdImg.is_primary
+        ? baseImages.map((img) => ({ ...img, is_primary: false }))
+        : baseImages),
+      createdImg,
+    ];
+    onSaved({
+      ...product,
+      images: nextImages,
+      primary_image: createdImg.is_primary
+        ? createdImg.image_url
+        : product.primary_image || createdImg.image_url,
+    });
+  };
+
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file || !product?.id) return;
@@ -188,11 +200,10 @@ function ProductEditor({
       fd.append("image_url", file);
       fd.append("alt_text", imageAlt.trim() || product.name);
       fd.append("is_primary", String(imagePrimary));
-      await storeApi.uploadProductImage(fd);
+      const createdImg = await storeApi.uploadProductImage(fd);
       setImageAlt("");
       e.target.value = "";
-      const fresh = await storeApi.getProductDetail(product.id);
-      await onSaved(fresh);
+      appendCreatedImage(createdImg);
       onNotify("Uploaded product image");
     } catch (err) {
       setError(err.message || "Image upload failed.");
@@ -206,7 +217,7 @@ function ProductEditor({
     setSubBusy(true);
     setError("");
     try {
-      await storeApi.createProductImageUrl({
+      const createdImg = await storeApi.createProductImageUrl({
         product: product.id,
         external_url: externalImageUrl.trim(),
         alt_text: imageAlt.trim() || product.name,
@@ -214,8 +225,7 @@ function ProductEditor({
       });
       setExternalImageUrl("");
       setImageAlt("");
-      const fresh = await storeApi.getProductDetail(product.id);
-      await onSaved(fresh);
+      appendCreatedImage(createdImg);
       onNotify("Added image URL");
     } catch (err) {
       setError(err.message || "Failed to add image URL.");
@@ -228,8 +238,16 @@ function ProductEditor({
     setSubBusy(true);
     try {
       await storeApi.updateProductImage(imgId, { is_primary: true });
-      const fresh = await storeApi.getProductDetail(product.id);
-      await onSaved(fresh);
+      const nextImages = (product.images || []).map((img) => ({
+        ...img,
+        is_primary: img.id === imgId,
+      }));
+      const primaryObj = nextImages.find((img) => img.id === imgId);
+      onSaved({
+        ...product,
+        images: nextImages,
+        primary_image: primaryObj?.image_url || product.primary_image,
+      });
       onNotify("Updated primary photo");
     } catch (err) {
       setError(err.message || "Failed to set primary photo.");
@@ -242,8 +260,14 @@ function ProductEditor({
     setSubBusy(true);
     try {
       await storeApi.deleteProductImage(imgId);
-      const fresh = await storeApi.getProductDetail(product.id);
-      await onSaved(fresh);
+      const nextImages = (product.images || []).filter((img) => img.id !== imgId);
+      const nextPrimary =
+        nextImages.find((img) => img.is_primary) || nextImages[0] || null;
+      onSaved({
+        ...product,
+        images: nextImages,
+        primary_image: nextPrimary?.image_url || null,
+      });
       onNotify("Removed photo");
     } catch (err) {
       setError(err.message || "Failed to remove photo.");
@@ -268,7 +292,7 @@ function ProductEditor({
     setSubBusy(true);
     setError("");
     try {
-      await storeApi.createVariant({
+      const createdVariant = await storeApi.createVariant({
         product: product.id,
         color: chosenColor,
         size: chosenSize,
@@ -279,8 +303,10 @@ function ProductEditor({
       });
       setVarSku("");
       setVarPriceOverride("");
-      const fresh = await storeApi.getProductDetail(product.id);
-      await onSaved(fresh);
+      onSaved({
+        ...product,
+        variants: [...(product.variants || []), createdVariant],
+      });
       onNotify("Added variant");
     } catch (err) {
       setError(err.message || "Failed to add variant (check color/size uniqueness or SKU).");
@@ -290,11 +316,16 @@ function ProductEditor({
   };
 
   const handleUpdateVariantStock = async (variantId, nextStock) => {
+    const cleanStock = Math.max(0, Number(nextStock) || 0);
     setSubBusy(true);
     try {
-      await storeApi.updateVariant(variantId, { stock: Math.max(0, Number(nextStock) || 0) });
-      const fresh = await storeApi.getProductDetail(product.id);
-      await onSaved(fresh);
+      await storeApi.updateVariant(variantId, { stock: cleanStock });
+      onSaved({
+        ...product,
+        variants: (product.variants || []).map((v) =>
+          v.id === variantId ? { ...v, stock: cleanStock } : v
+        ),
+      });
     } catch (err) {
       setError(err.message || "Failed to update stock.");
     } finally {
@@ -306,8 +337,10 @@ function ProductEditor({
     setSubBusy(true);
     try {
       await storeApi.deleteVariant(variantId);
-      const fresh = await storeApi.getProductDetail(product.id);
-      await onSaved(fresh);
+      onSaved({
+        ...product,
+        variants: (product.variants || []).filter((v) => v.id !== variantId),
+      });
       onNotify("Deleted variant");
     } catch (err) {
       setError(err.message || "Failed to delete variant.");
@@ -574,8 +607,11 @@ function ProductEditor({
           }}
         >
           <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--accent-cognac)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
-            Marketplace Purchase Redirect Links
+            Product Purchase Link (Amazon, Flipkart, or Myntra)
           </div>
+          <p style={{ fontSize: "0.76rem", color: "var(--text-secondary)", marginTop: "-0.35rem" }}>
+            Add the store link for this item — clicking Buy redirects shoppers directly to the provided link.
+          </p>
           <div className="admin-form-grid">
             {MARKETPLACE_META.map((mp) => (
               <div key={mp.id}>
@@ -1158,6 +1194,7 @@ function AdminDashboardContent({
   onClose,
   initialShowcaseSettings,
   onRefreshStore,
+  onSyncStoreSnapshot,
   onNotify,
   isRouteView = false,
   onLogout,
@@ -1222,59 +1259,94 @@ function AdminDashboardContent({
   }, []);
 
   const syncAll = async () => {
+    setBusy(true);
     try {
       const bundle = await fetchAdminBundle();
       applyBundle(bundle);
-      await onRefreshStore();
+      if (onSyncStoreSnapshot) {
+        onSyncStoreSnapshot(bundle);
+      } else {
+        await onRefreshStore?.();
+      }
+      onNotify("Synced live store state");
     } catch (err) {
       setError(err.message || "Failed to refresh admin inventory.");
+    } finally {
+      setBusy(false);
     }
   };
 
-  // Product actions
+  const pushStorefrontSlice = (slice) => {
+    if (onSyncStoreSnapshot) {
+      onSyncStoreSnapshot(slice);
+    } else {
+      onRefreshStore?.();
+    }
+  };
+
+  // Product actions (optimistic + 1-call backend sync)
   const handleToggleFeatured = async (product) => {
-    setBusy(true);
+    const prevProducts = products;
+    const maxOrder = products.reduce(
+      (acc, p) => (p.is_featured ? Math.max(acc, p.showcase_order || 0) : acc),
+      0
+    );
+    const nextFeatured = !product.is_featured;
+    const nextOrder = nextFeatured ? maxOrder + 1 : product.showcase_order || 0;
+
+    const optimisticProducts = products.map((p) =>
+      p.id === product.id
+        ? { ...p, is_featured: nextFeatured, showcase_order: nextOrder }
+        : p
+    );
+    setProducts(optimisticProducts);
+    pushStorefrontSlice({ products: optimisticProducts });
+
     try {
-      const maxOrder = products.reduce(
-        (acc, p) => (p.is_featured ? Math.max(acc, p.showcase_order || 0) : acc),
-        0
-      );
-      await storeApi.updateProduct(product.id, {
-        is_featured: !product.is_featured,
-        showcase_order: !product.is_featured ? maxOrder + 1 : product.showcase_order || 0,
+      const saved = await storeApi.updateProduct(product.id, {
+        is_featured: nextFeatured,
+        showcase_order: nextOrder,
       });
-      await syncAll();
+      setProducts((curr) => {
+        const reconciled = curr.map((p) => (p.id === saved.id ? saved : p));
+        pushStorefrontSlice({ products: reconciled });
+        return reconciled;
+      });
       onNotify(
-        !product.is_featured
+        nextFeatured
           ? `Added "${product.name}" to Showcase`
           : `Removed "${product.name}" from Showcase`
       );
     } catch (err) {
+      setProducts(prevProducts);
+      pushStorefrontSlice({ products: prevProducts });
       setError(err.message || "Failed to update showcase status.");
-    } finally {
-      setBusy(false);
     }
   };
 
   const handleMoveShowcase = async (featuredList, idx, delta) => {
     const targetIdx = idx + delta;
     if (targetIdx < 0 || targetIdx >= featuredList.length) return;
-    setBusy(true);
+
+    const prevProducts = products;
+    const reordered = [...featuredList];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+
+    const orderMap = new Map(reordered.map((item, i) => [item.id, i + 1]));
+    const optimisticProducts = products.map((p) =>
+      orderMap.has(p.id) ? { ...p, showcase_order: orderMap.get(p.id) } : p
+    );
+    setProducts(optimisticProducts);
+    pushStorefrontSlice({ products: optimisticProducts });
+
     try {
-      const reordered = [...featuredList];
-      const [moved] = reordered.splice(idx, 1);
-      reordered.splice(targetIdx, 0, moved);
-      await Promise.all(
-        reordered.map((item, i) =>
-          storeApi.updateProduct(item.id, { showcase_order: i + 1 })
-        )
-      );
-      await syncAll();
+      await storeApi.reorderShowcase(reordered.map((item) => item.id));
       onNotify("Updated showcase order");
     } catch (err) {
+      setProducts(prevProducts);
+      pushStorefrontSlice({ products: prevProducts });
       setError(err.message || "Failed to reorder showcase.");
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -1283,7 +1355,11 @@ function AdminDashboardContent({
     try {
       await storeApi.deleteProduct(productId);
       setConfirmDeleteId(null);
-      await syncAll();
+      setProducts((prev) => {
+        const next = prev.filter((p) => p.id !== productId);
+        pushStorefrontSlice({ products: next });
+        return next;
+      });
       onNotify("Product deleted");
     } catch (err) {
       setError(err.message || "Failed to delete product.");
@@ -1292,47 +1368,49 @@ function AdminDashboardContent({
     }
   };
 
-  const handleOpenEdit = async (product) => {
+  const handleOpenEdit = (product) => {
     setIsCreatingProduct(false);
     setEditingProduct(product);
-    try {
-      const detail = await storeApi.getProductDetail(product.id);
-      setEditingProduct(detail);
-    } catch {
-      // keep summary copy if fetch fails
-    }
   };
 
   // Showcase settings actions
   const handleSaveShowcaseSettings = async (patch) => {
-    setBusy(true);
+    const prevSettings = showcaseSettings;
+    const optimisticSettings = { ...showcaseSettings, ...patch };
+    setShowcaseSettings(optimisticSettings);
+    pushStorefrontSlice({ showcaseSettings: optimisticSettings });
     setError("");
     try {
       const updated = await storeApi.updateShowcaseSettings(patch);
-      setShowcaseSettings({ ...DEFAULT_SHOWCASE_SETTINGS, ...updated });
-      await onRefreshStore();
+      const merged = { ...DEFAULT_SHOWCASE_SETTINGS, ...updated };
+      setShowcaseSettings(merged);
+      pushStorefrontSlice({ showcaseSettings: merged });
       onNotify("Updated storefront showcase settings");
     } catch (err) {
+      setShowcaseSettings(prevSettings);
+      pushStorefrontSlice({ showcaseSettings: prevSettings });
       setError(err.message || "Failed to update showcase settings.");
-    } finally {
-      setBusy(false);
     }
   };
 
-  // Announcement actions
+  // Announcement actions (1-call direct updates)
   const handleAddAnnouncement = async (e) => {
     e.preventDefault();
     if (!newAnnouncement.trim()) return;
     setBusy(true);
     try {
       const maxOrder = announcements.reduce((m, a) => Math.max(m, a.sort_order || 0), -1);
-      await storeApi.createAnnouncement({
+      const created = await storeApi.createAnnouncement({
         text: newAnnouncement.trim(),
         is_active: true,
         sort_order: maxOrder + 1,
       });
       setNewAnnouncement("");
-      await syncAll();
+      setAnnouncements((prev) => {
+        const next = [...prev, created];
+        pushStorefrontSlice({ announcements: next });
+        return next;
+      });
       onNotify("Announcement added to top bar");
     } catch (err) {
       setError(err.message || "Failed to add announcement.");
@@ -1342,72 +1420,95 @@ function AdminDashboardContent({
   };
 
   const handleSaveAnnouncementText = async (id, text) => {
-    setBusy(true);
+    const prevList = announcements;
+    const optimistic = announcements.map((a) => (a.id === id ? { ...a, text } : a));
+    setAnnouncements(optimistic);
+    pushStorefrontSlice({ announcements: optimistic });
     try {
-      await storeApi.updateAnnouncement(id, { text });
-      await syncAll();
+      const updated = await storeApi.updateAnnouncement(id, { text });
+      setAnnouncements((curr) => {
+        const next = curr.map((a) => (a.id === updated.id ? updated : a));
+        pushStorefrontSlice({ announcements: next });
+        return next;
+      });
       onNotify("Announcement updated");
     } catch (err) {
+      setAnnouncements(prevList);
+      pushStorefrontSlice({ announcements: prevList });
       setError(err.message || "Failed to save announcement.");
-    } finally {
-      setBusy(false);
     }
   };
 
   const handleToggleAnnouncement = async (item) => {
-    setBusy(true);
+    const prevList = announcements;
+    const nextActive = !item.is_active;
+    const optimistic = announcements.map((a) =>
+      a.id === item.id ? { ...a, is_active: nextActive } : a
+    );
+    setAnnouncements(optimistic);
+    pushStorefrontSlice({ announcements: optimistic });
     try {
-      await storeApi.updateAnnouncement(item.id, { is_active: !item.is_active });
-      await syncAll();
-      onNotify(item.is_active ? "Announcement hidden" : "Announcement visible");
+      const updated = await storeApi.updateAnnouncement(item.id, { is_active: nextActive });
+      setAnnouncements((curr) => {
+        const next = curr.map((a) => (a.id === updated.id ? updated : a));
+        pushStorefrontSlice({ announcements: next });
+        return next;
+      });
+      onNotify(nextActive ? "Announcement visible" : "Announcement hidden");
     } catch (err) {
+      setAnnouncements(prevList);
+      pushStorefrontSlice({ announcements: prevList });
       setError(err.message || "Failed to toggle announcement.");
-    } finally {
-      setBusy(false);
     }
   };
 
   const handleMoveAnnouncement = async (idx, delta) => {
     const target = idx + delta;
     if (target < 0 || target >= announcements.length) return;
-    setBusy(true);
+    const prevList = announcements;
+    const reordered = [...announcements];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(target, 0, moved);
+    const updatedList = reordered.map((a, i) => ({ ...a, sort_order: i }));
+    setAnnouncements(updatedList);
+    pushStorefrontSlice({ announcements: updatedList });
     try {
-      const reordered = [...announcements];
-      const [moved] = reordered.splice(idx, 1);
-      reordered.splice(target, 0, moved);
-      await Promise.all(
-        reordered.map((a, i) => storeApi.updateAnnouncement(a.id, { sort_order: i }))
-      );
-      await syncAll();
+      await storeApi.reorderAnnouncements(updatedList.map((a) => a.id));
     } catch (err) {
+      setAnnouncements(prevList);
+      pushStorefrontSlice({ announcements: prevList });
       setError(err.message || "Failed to reorder announcements.");
-    } finally {
-      setBusy(false);
     }
   };
 
   const handleDeleteAnnouncement = async (id) => {
-    setBusy(true);
+    const prevList = announcements;
+    const next = announcements.filter((a) => a.id !== id);
+    setAnnouncements(next);
+    pushStorefrontSlice({ announcements: next });
     try {
       await storeApi.deleteAnnouncement(id);
-      await syncAll();
       onNotify("Announcement deleted");
     } catch (err) {
+      setAnnouncements(prevList);
+      pushStorefrontSlice({ announcements: prevList });
       setError(err.message || "Failed to delete announcement.");
-    } finally {
-      setBusy(false);
     }
   };
 
-  // Taxonomy actions
+  // Taxonomy actions (1-call direct updates)
   const handleAddCategory = async (e) => {
     e.preventDefault();
     if (!newCategoryName.trim()) return;
     setBusy(true);
     try {
-      await storeApi.createCategory({ name: newCategoryName.trim() });
+      const created = await storeApi.createCategory({ name: newCategoryName.trim() });
       setNewCategoryName("");
-      await syncAll();
+      setCategories((prev) => {
+        const next = [...prev, created].sort((a, b) => a.name.localeCompare(b.name));
+        pushStorefrontSlice({ categories: next });
+        return next;
+      });
       onNotify("Category added");
     } catch (err) {
       setError(err.message || "Failed to add category.");
@@ -1421,9 +1522,9 @@ function AdminDashboardContent({
     if (!newColorName.trim()) return;
     setBusy(true);
     try {
-      await storeApi.createColor({ name: newColorName.trim(), hex_code: newColorHex });
+      const created = await storeApi.createColor({ name: newColorName.trim(), hex_code: newColorHex });
       setNewColorName("");
-      await syncAll();
+      setColors((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
       onNotify("Color swatch added");
     } catch (err) {
       setError(err.message || "Failed to add color.");
@@ -1437,12 +1538,12 @@ function AdminDashboardContent({
     if (!newSizeName.trim()) return;
     setBusy(true);
     try {
-      await storeApi.createSize({
+      const created = await storeApi.createSize({
         name: newSizeName.trim(),
         sort_order: Number(newSizeOrder) || 0,
       });
       setNewSizeName("");
-      await syncAll();
+      setSizes((prev) => [...prev, created].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)));
       onNotify("Size added");
     } catch (err) {
       setError(err.message || "Failed to add size.");
@@ -1451,12 +1552,12 @@ function AdminDashboardContent({
     }
   };
 
-  const handleDeleteTaxonomy = async (fn, label) => {
+  const handleDeleteTaxonomy = async (fn, onRemoveLocal, label) => {
     setBusy(true);
     setError("");
     try {
       await fn();
-      await syncAll();
+      onRemoveLocal();
       onNotify(`Removed ${label}`);
     } catch (err) {
       setError(err.message || `Cannot delete ${label} while assigned to products or variants.`);
@@ -1651,16 +1752,31 @@ function AdminDashboardContent({
                 categories={categories}
                 colors={colors}
                 sizes={sizes}
-                onSaved={async (saved) => {
+                onSaved={(saved) => {
                   setIsCreatingProduct(false);
                   setEditingProduct(saved);
-                  await syncAll();
+                  setProducts((prev) => {
+                    const exists = prev.some((p) => p.id === saved.id);
+                    const next = exists
+                      ? prev.map((p) => (p.id === saved.id ? saved : p))
+                      : [saved, ...prev];
+                    pushStorefrontSlice({ products: next });
+                    return next;
+                  });
                 }}
                 onCancel={() => {
                   setIsCreatingProduct(false);
                   setEditingProduct(null);
                 }}
-                onReloadAll={syncAll}
+                onCategoryCreated={(created) => {
+                  setCategories((prev) => {
+                    const next = [...prev, created].sort((a, b) =>
+                      a.name.localeCompare(b.name)
+                    );
+                    pushStorefrontSlice({ categories: next });
+                    return next;
+                  });
+                }}
                 onNotify={onNotify}
               />
             ) : (
@@ -1756,37 +1872,12 @@ function AdminDashboardContent({
                               <strong style={{ color: "var(--text-primary)" }}>
                                 ${Number(p.base_price).toFixed(2)}
                               </strong>{" "}
-                              · {p.variants?.length || 0} variants
-                            </div>
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.35rem" }}>
-                              {getProductMarketplaces(p).map((mp) => (
-                                <span
-                                  key={mp.id}
-                                  style={{
-                                    fontSize: "0.64rem",
-                                    fontWeight: 600,
-                                    padding: "0.12rem 0.48rem",
-                                    borderRadius: "999px",
-                                    backgroundColor: mp.pillBg,
-                                    color: mp.pillText,
-                                  }}
-                                >
-                                  {mp.label}
-                                </span>
-                              ))}
-                              {getProductMarketplaces(p).length === 0 && (
-                                <span
-                                  style={{
-                                    fontSize: "0.64rem",
-                                    padding: "0.12rem 0.48rem",
-                                    borderRadius: "999px",
-                                    backgroundColor: "var(--bg-secondary)",
-                                    color: "var(--text-muted)",
-                                  }}
-                                >
-                                  No marketplace links
-                                </span>
-                              )}
+                              · {p.variants?.length || 0} variants ·{" "}
+                              <span style={{ color: getPrimaryMarketplace(p) ? "var(--accent-sage)" : "var(--text-muted)" }}>
+                                {getPrimaryMarketplace(p)
+                                  ? `Buy -> ${getPrimaryMarketplace(p).label}`
+                                  : "No buy link"}
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -2234,6 +2325,12 @@ function AdminDashboardContent({
                         onClick={() =>
                           handleDeleteTaxonomy(
                             () => storeApi.deleteCategory(cat.id),
+                            () =>
+                              setCategories((prev) => {
+                                const next = prev.filter((item) => item.id !== cat.id);
+                                pushStorefrontSlice({ categories: next });
+                                return next;
+                              }),
                             `category "${cat.name}"`
                           )
                         }
@@ -2318,6 +2415,7 @@ function AdminDashboardContent({
                         onClick={() =>
                           handleDeleteTaxonomy(
                             () => storeApi.deleteColor(c.id),
+                            () => setColors((prev) => prev.filter((item) => item.id !== c.id)),
                             `color "${c.name}"`
                           )
                         }
@@ -2388,6 +2486,7 @@ function AdminDashboardContent({
                         onClick={() =>
                           handleDeleteTaxonomy(
                             () => storeApi.deleteSize(s.id),
+                            () => setSizes((prev) => prev.filter((item) => item.id !== s.id)),
                             `size "${s.name}"`
                           )
                         }
@@ -2432,6 +2531,7 @@ export default function AdminDashboardModal({
   user,
   showcaseSettings,
   onRefreshStore,
+  onSyncStoreSnapshot,
   onNotify,
   isRouteView = false,
   onLogout,
@@ -2457,6 +2557,7 @@ export default function AdminDashboardModal({
         onClose={onClose}
         initialShowcaseSettings={showcaseSettings}
         onRefreshStore={onRefreshStore}
+        onSyncStoreSnapshot={onSyncStoreSnapshot}
         onNotify={onNotify}
         isRouteView
         onLogout={onLogout}
@@ -2471,6 +2572,7 @@ export default function AdminDashboardModal({
           onClose={onClose}
           initialShowcaseSettings={showcaseSettings}
           onRefreshStore={onRefreshStore}
+          onSyncStoreSnapshot={onSyncStoreSnapshot}
           onNotify={onNotify}
         />
       )}

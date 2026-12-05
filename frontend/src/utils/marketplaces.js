@@ -65,3 +65,10 @@ export function getProductMarketplaces(product) {
     return url ? { ...item, url } : null;
   }).filter(Boolean);
 }
+
+/**
+ * Return the single primary purchase redirect link provided for a product.
+ */
+export function getPrimaryMarketplace(product) {
+  return getProductMarketplaces(product)[0] || null;
+}

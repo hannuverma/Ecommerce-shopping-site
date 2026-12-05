@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronDown, ShieldCheck, Truck, ExternalLink } from "lucide-react";
 import { resolveImageUrl } from "../api/client";
-import { getProductMarketplaces } from "../utils/marketplaces";
+import { getPrimaryMarketplace } from "../utils/marketplaces";
 
 function ProductModalDialog({ product, onClose }) {
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
@@ -11,7 +11,7 @@ function ProductModalDialog({ product, onClose }) {
   const variants = product.variants || [];
   const activeVariant = variants[selectedVariantIdx] || null;
   const price = activeVariant?.effective_price || product.base_price || "0.00";
-  const marketplaces = getProductMarketplaces(product);
+  const primaryMarketplace = getPrimaryMarketplace(product);
   const imageUrl =
     resolveImageUrl(product.primary_image) ||
     resolveImageUrl(product.images?.[0]?.image_url) ||
@@ -203,62 +203,48 @@ function ProductModalDialog({ product, onClose }) {
             </div>
           )}
 
-          {/* Marketplace Purchase Redirects */}
-          <div style={{ marginTop: "1.5rem" }}>
-            <div
-              style={{
-                fontSize: "0.75rem",
-                fontWeight: 600,
-                textTransform: "uppercase",
-                letterSpacing: "0.09em",
-                marginBottom: "0.65rem",
-                color: "var(--text-primary)",
-              }}
-            >
-              Purchase via Official Storefront
-            </div>
-
-            {marketplaces.length > 0 ? (
-              <div className="marketplace-links-grid">
-                {marketplaces.map((mp) => (
-                  <motion.a
-                    key={mp.id}
-                    whileHover={{ y: -1 }}
-                    whileTap={{ scale: 0.97 }}
-                    href={mp.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="marketplace-cta-btn"
-                    style={{
-                      backgroundColor: mp.bg,
-                      color: mp.text,
-                      borderColor: mp.border,
-                    }}
-                  >
-                    <span>{mp.cta}</span>
-                    <ExternalLink size={14} />
-                  </motion.a>
-                ))}
-              </div>
-            ) : (
-              <div
+          {/* Single Buy Redirect Action */}
+          <div style={{ marginTop: "1.6rem" }}>
+            {primaryMarketplace ? (
+              <motion.a
+                whileTap={{ scale: 0.97 }}
+                href={primaryMarketplace.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary btn-sheen"
                 style={{
-                  padding: "0.85rem 1rem",
-                  borderRadius: "12px",
-                  backgroundColor: "var(--bg-secondary)",
-                  fontSize: "0.84rem",
-                  color: "var(--text-secondary)",
+                  width: "100%",
+                  justifyContent: "center",
+                  height: "48px",
+                  paddingInline: "1.25rem",
+                  textDecoration: "none",
                 }}
               >
-                External marketplace purchase links are being updated for this piece.
-              </div>
+                <span>Buy Now — ${Number(price).toFixed(2)}</span>
+                <ExternalLink size={15} />
+              </motion.a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="btn-secondary"
+                style={{
+                  width: "100%",
+                  justifyContent: "center",
+                  height: "48px",
+                  opacity: 0.7,
+                  cursor: "not-allowed",
+                }}
+              >
+                Purchase link coming soon
+              </button>
             )}
           </div>
 
           {/* Trust Perks */}
           <div className="trust-perks-row">
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
-              <Truck size={15} /> Fulfilled by Amazon, Flipkart &amp; Myntra
+              <Truck size={15} /> Verified partner checkout
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
               <ShieldCheck size={15} /> Official Zylnora authentic listing

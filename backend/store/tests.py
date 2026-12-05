@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from rest_framework.test import APITestCase
 from rest_framework.throttling import AnonRateThrottle
-from store.models import Category, Color, Size
+from store.models import Announcement, Category, Color, Size
 
 User = get_user_model()
 
@@ -349,3 +349,77 @@ class StoreAdminAPITests(APITestCase):
         )
         self.assertEqual(res.status_code, 400)
         self.assertIn("amazon_url", res.data)
+
+    def test_admin_bootstrap_cache_and_bulk_reorder(self):
+        # Non-staff user is blocked from /store/admin/bootstrap/
+        self.client.force_authenticate(user=self.shopper)
+        forbidden = self.client.get("/store/admin/bootstrap/")
+        self.assertEqual(forbidden.status_code, 403)
+
+        self.client.force_authenticate(user=self.owner)
+        p1_res = self.client.post(
+            "/store/products/",
+            {
+                "name": "Zylnora Bag A",
+                "product_type": "HANDBAG",
+                "category": str(self.category.id),
+                "base_price": "300.00",
+                "is_featured": True,
+                "showcase_order": 1,
+            },
+            format="json",
+        )
+        p2_res = self.client.post(
+            "/store/products/",
+            {
+                "name": "Zylnora Bag B",
+                "product_type": "HANDBAG",
+                "category": str(self.category.id),
+                "base_price": "320.00",
+                "is_featured": True,
+                "showcase_order": 2,
+            },
+            format="json",
+        )
+        p1_id = p1_res.data["id"]
+        p2_id = p2_res.data["id"]
+
+        a1 = Announcement.objects.create(text="First", sort_order=0, is_active=True)
+        a2 = Announcement.objects.create(text="Second", sort_order=1, is_active=True)
+
+        # First bootstrap call misses cache, populates Redis; second hits cache
+        miss = self.client.get("/store/admin/bootstrap/")
+        self.assertEqual(miss.status_code, 200)
+        self.assertEqual(miss["X-Cache"], "MISS")
+        self.assertEqual(miss["Cache-Control"], "no-store")
+        self.assertEqual(len(miss.data["products"]), 2)
+        self.assertEqual(len(miss.data["announcements"]), 2)
+        self.assertIn("showcase_settings", miss.data)
+
+        with self.assertNumQueries(0):
+            hit = self.client.get("/store/admin/bootstrap/")
+        self.assertEqual(hit.status_code, 200)
+        self.assertEqual(hit["X-Cache"], "HIT")
+
+        # Bulk reorder showcase and announcements in single requests, invalidating cache
+        re_show = self.client.post(
+            "/store/products/reorder-showcase/",
+            {"ordered_ids": [p2_id, p1_id]},
+            format="json",
+        )
+        self.assertEqual(re_show.status_code, 200)
+        self.assertEqual(re_show.data["updated"], 2)
+
+        re_ann = self.client.post(
+            "/store/announcements/reorder/",
+            {"ordered_ids": [str(a2.id), str(a1.id)]},
+            format="json",
+        )
+        self.assertEqual(re_ann.status_code, 200)
+        self.assertEqual(re_ann.data["updated"], 2)
+
+        refreshed = self.client.get("/store/admin/bootstrap/")
+        self.assertEqual(refreshed.status_code, 200)
+        self.assertEqual(refreshed["X-Cache"], "MISS")
+        self.assertEqual(refreshed.data["products"][0]["id"], p2_id)
+        self.assertEqual(refreshed.data["announcements"][0]["id"], str(a2.id))

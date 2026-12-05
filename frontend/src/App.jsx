@@ -153,6 +153,23 @@ export default function App() {
     };
   }, []);
 
+  const handleSyncStoreSnapshot = useCallback((snapshot) => {
+    if (!snapshot) return;
+    if (Array.isArray(snapshot.products)) {
+      setProducts(snapshot.products.filter((p) => p.is_active !== false));
+    }
+    if (Array.isArray(snapshot.categories)) {
+      setCategories(snapshot.categories);
+    }
+    if (Array.isArray(snapshot.announcements)) {
+      setAnnouncements(snapshot.announcements.filter((a) => a.is_active !== false));
+    }
+    if (snapshot.showcaseSettings) {
+      setShowcaseSettings(snapshot.showcaseSettings);
+    }
+    setApiError(null);
+  }, []);
+
   const refreshStoreCatalog = useCallback(async () => {
     try {
       const [prodList, catList, annList, settings] = await Promise.all([
@@ -295,6 +312,7 @@ export default function App() {
             }}
             onLogout={handleLogout}
             onRefreshStore={refreshStoreCatalog}
+            onSyncStoreSnapshot={handleSyncStoreSnapshot}
             onNavigateStore={() => navigateTo("/")}
             onNotify={showToast}
           />

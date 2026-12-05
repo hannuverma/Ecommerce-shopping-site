@@ -11,6 +11,7 @@ export default function AdminRoutePage({
   onAuthSuccess,
   onLogout,
   onRefreshStore,
+  onSyncStoreSnapshot,
   onNavigateStore,
   onNotify,
 }) {
@@ -45,6 +46,7 @@ export default function AdminRoutePage({
         user={user}
         showcaseSettings={showcaseSettings}
         onRefreshStore={onRefreshStore}
+        onSyncStoreSnapshot={onSyncStoreSnapshot}
         onNotify={onNotify}
         onLogout={onLogout}
       />

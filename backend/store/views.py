@@ -1,15 +1,22 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.db import transaction
 from django.db.models.deletion import ProtectedError
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAuthenticated
+from rest_framework.permissions import SAFE_METHODS, BasePermission, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from users.serializers import UserSerializer
 from users.throttles import ImageUploadRateThrottle
 from . import models, serializers
-from .cache_utils import StorePublicCacheMixin, cached_public_response
+from .cache_utils import (
+    StorePublicCacheMixin,
+    bump_store_cache_version,
+    cached_public_response,
+    get_store_cache_version,
+)
 
 User = get_user_model()
 
@@ -145,7 +152,8 @@ class ProductViewSet(ProtectedDeleteMixin, StorePublicCacheMixin, viewsets.Model
         write_ser = self.get_serializer(data=request.data)
         write_ser.is_valid(raise_exception=True)
         instance = write_ser.save()
-        detail_ser = serializers.ProductDetailSerializer(instance)
+        prefetched = self.get_queryset().get(pk=instance.pk)
+        detail_ser = serializers.ProductDetailSerializer(prefetched)
         return Response(detail_ser.data, status=status.HTTP_201_CREATED)
 
     def update(self, request, *args, **kwargs):
@@ -154,8 +162,41 @@ class ProductViewSet(ProtectedDeleteMixin, StorePublicCacheMixin, viewsets.Model
         write_ser = self.get_serializer(instance, data=request.data, partial=partial)
         write_ser.is_valid(raise_exception=True)
         instance = write_ser.save()
-        detail_ser = serializers.ProductDetailSerializer(instance)
+        prefetched = self.get_queryset().get(pk=instance.pk)
+        detail_ser = serializers.ProductDetailSerializer(prefetched)
         return Response(detail_ser.data, status=status.HTTP_200_OK)
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="reorder-showcase",
+        permission_classes=[IsAdminUser],
+    )
+    def reorder_showcase(self, request):
+        """Reorder showcase products in a single DB batch + cache version bump."""
+        ordered_ids = request.data.get("ordered_ids")
+        if not isinstance(ordered_ids, list):
+            return Response(
+                {"detail": "ordered_ids must be a list of product IDs."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        products_by_id = {
+            str(p.id): p for p in models.Product.objects.filter(id__in=ordered_ids)
+        }
+        to_update = []
+        for idx, pid in enumerate(ordered_ids, start=1):
+            product = products_by_id.get(str(pid))
+            if product is not None:
+                product.showcase_order = idx
+                to_update.append(product)
+
+        if to_update:
+            with transaction.atomic():
+                models.Product.objects.bulk_update(to_update, ["showcase_order"])
+            bump_store_cache_version()
+
+        return Response({"updated": len(to_update)}, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["get"])
     def showcase(self, request):
@@ -232,7 +273,7 @@ class ProductViewSet(ProtectedDeleteMixin, StorePublicCacheMixin, viewsets.Model
 class CategoryViewSet(ProtectedDeleteMixin, StorePublicCacheMixin, viewsets.ModelViewSet):
     cache_prefix = "categories"
     cache_ttl = getattr(settings, "STORE_CACHE_TTL_TAXONOMY", 1800)
-    queryset = models.Category.objects.all()
+    queryset = models.Category.objects.prefetch_related("subcategories").all()
     serializer_class = serializers.CategorySerializer
     permission_classes = [IsAdminOrReadOnly]
     lookup_field = "id"
@@ -336,6 +377,39 @@ class AnnouncementViewSet(StorePublicCacheMixin, viewsets.ModelViewSet):
                 queryset = queryset.filter(is_active=True)
         return queryset
 
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="reorder",
+        permission_classes=[IsAdminUser],
+    )
+    def reorder(self, request):
+        """Reorder announcements in a single DB batch + cache version bump."""
+        ordered_ids = request.data.get("ordered_ids")
+        if not isinstance(ordered_ids, list):
+            return Response(
+                {"detail": "ordered_ids must be a list of announcement IDs."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        items_by_id = {
+            str(item.id): item
+            for item in models.Announcement.objects.filter(id__in=ordered_ids)
+        }
+        to_update = []
+        for idx, aid in enumerate(ordered_ids):
+            item = items_by_id.get(str(aid))
+            if item is not None:
+                item.sort_order = idx
+                to_update.append(item)
+
+        if to_update:
+            with transaction.atomic():
+                models.Announcement.objects.bulk_update(to_update, ["sort_order"])
+            bump_store_cache_version()
+
+        return Response({"updated": len(to_update)}, status=status.HTTP_200_OK)
+
 
 # =====================================================================
 # SHOWCASE SETTINGS ENDPOINT (GET PUBLIC / PATCH ADMIN)
@@ -359,6 +433,52 @@ def showcase_settings(request):
     serializer.is_valid(raise_exception=True)
     serializer.save()
     return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+# =====================================================================
+# ADMIN STUDIO SINGLE-REQUEST BOOTSTRAP (REDIS CACHED FOR STAFF)
+# =====================================================================
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def admin_bootstrap(request):
+    """
+    Return the full Owner Admin inventory bundle in a single HTTP response,
+    cached in Redis and invalidated automatically via signals/mutations.
+    """
+    cache_key = f"store:admin:bootstrap:v{get_store_cache_version()}"
+    cached_payload = cache.get(cache_key)
+    if cached_payload is not None:
+        resp = Response(cached_payload, status=status.HTTP_200_OK)
+        resp["Cache-Control"] = "no-store"
+        resp["X-Cache"] = "HIT"
+        return resp
+
+    products_qs = (
+        models.Product.objects.select_related("category")
+        .prefetch_related("variants__color", "variants__size", "images__color")
+        .order_by("-is_featured", "showcase_order", "-created_at")
+    )
+    categories_qs = models.Category.objects.prefetch_related("subcategories").order_by("name")
+    colors_qs = models.Color.objects.order_by("name")
+    sizes_qs = models.Size.objects.order_by("sort_order")
+    announcements_qs = models.Announcement.objects.all()
+    settings_obj = models.ShowcaseSettings.get_solo()
+
+    payload = {
+        "products": serializers.ProductListSerializer(products_qs, many=True).data,
+        "categories": serializers.CategorySerializer(categories_qs, many=True).data,
+        "colors": serializers.ColorSerializer(colors_qs, many=True).data,
+        "sizes": serializers.SizeSerializer(sizes_qs, many=True).data,
+        "announcements": serializers.AnnouncementSerializer(announcements_qs, many=True).data,
+        "showcase_settings": serializers.ShowcaseSettingsSerializer(settings_obj).data,
+    }
+    ttl = getattr(settings, "STORE_CACHE_TTL_CATALOG", 600)
+    cache.set(cache_key, payload, timeout=ttl)
+
+    resp = Response(payload, status=status.HTTP_200_OK)
+    resp["Cache-Control"] = "no-store"
+    resp["X-Cache"] = "MISS"
+    return resp
 
 
 # =====================================================================

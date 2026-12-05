@@ -14,5 +14,6 @@ router.register(r'announcements', views.AnnouncementViewSet, basename='announcem
 urlpatterns = [
     path('whoami/', views.whoami, name='whoami'),
     path('showcase-settings/', views.showcase_settings, name='showcase-settings'),
+    path('admin/bootstrap/', views.admin_bootstrap, name='admin-bootstrap'),
     path('', include(router.urls)),
 ]

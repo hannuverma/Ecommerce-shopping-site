@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Heart, Eye, ExternalLink } from "lucide-react";
 import { resolveImageUrl } from "../api/client";
-import { getProductMarketplaces } from "../utils/marketplaces";
+import { getPrimaryMarketplace } from "../utils/marketplaces";
 
 export default function ProductCard({
   product,
@@ -16,7 +16,7 @@ export default function ProductCard({
 
   const activeVariant = variants[selectedVariantIdx] || null;
   const displayPrice = activeVariant?.effective_price || product.base_price || "0.00";
-  const marketplaces = getProductMarketplaces(product);
+  const primaryMarketplace = getPrimaryMarketplace(product);
   const imageUrl =
     resolveImageUrl(product.primary_image) ||
     resolveImageUrl(product.images?.[0]?.image_url) ||
@@ -107,18 +107,34 @@ export default function ProductCard({
             <span className="quick-label-text">Quick View</span>
           </motion.button>
 
-          <motion.button
-            whileTap={{ scale: 0.94 }}
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onQuickView(product);
-            }}
-            className="quick-action-btn quick-action-primary"
-          >
-            <ExternalLink size={13} />
-            <span>Buy Options</span>
-          </motion.button>
+          {primaryMarketplace ? (
+            <motion.a
+              whileTap={{ scale: 0.94 }}
+              href={primaryMarketplace.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="quick-action-btn quick-action-primary"
+              style={{ textDecoration: "none" }}
+              aria-label={`Buy ${product.name}`}
+            >
+              <ExternalLink size={13} />
+              <span>Buy Now</span>
+            </motion.a>
+          ) : (
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onQuickView(product);
+              }}
+              className="quick-action-btn quick-action-primary"
+            >
+              <ExternalLink size={13} />
+              <span>Buy Now</span>
+            </motion.button>
+          )}
         </div>
       </div>
 
@@ -195,30 +211,6 @@ export default function ProductCard({
             </span>
           )}
         </div>
-
-        {marketplaces.length > 0 && (
-          <div className="marketplace-chips-row">
-            {marketplaces.map((mp) => (
-              <a
-                key={mp.id}
-                href={mp.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="marketplace-chip"
-                style={{
-                  backgroundColor: mp.pillBg,
-                  color: mp.pillText,
-                  borderColor: mp.pillBorder,
-                }}
-                title={`${mp.cta} in a new tab`}
-              >
-                <span>{mp.label}</span>
-                <ExternalLink size={10} />
-              </a>
-            ))}
-          </div>
-        )}
       </div>
     </motion.article>
   );
