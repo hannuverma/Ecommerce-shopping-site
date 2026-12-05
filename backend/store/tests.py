@@ -423,3 +423,18 @@ class StoreAdminAPITests(APITestCase):
         self.assertEqual(refreshed["X-Cache"], "MISS")
         self.assertEqual(refreshed.data["products"][0]["id"], p2_id)
         self.assertEqual(refreshed.data["announcements"][0]["id"], str(a2.id))
+
+    def test_resilient_redis_cache_falls_back_cleanly(self):
+        from backend.cache import ResilientRedisCache
+        from redis.exceptions import MaxClientsReachedError
+
+        c = ResilientRedisCache("redis://127.0.0.1:6379/0", {})
+        with patch(
+            "django.core.cache.backends.redis.RedisCacheClient.get",
+            side_effect=MaxClientsReachedError("max number of clients reached"),
+        ), patch(
+            "django.core.cache.backends.redis.RedisCacheClient.set",
+            side_effect=MaxClientsReachedError("max number of clients reached"),
+        ):
+            c.set("sample_key", {"ok": True}, timeout=60)
+            self.assertEqual(c.get("sample_key"), {"ok": True})

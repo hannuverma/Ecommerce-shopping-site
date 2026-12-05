@@ -172,9 +172,14 @@ redis_url = None if os.getenv("USE_LOCAL_SQLITE") == "1" else os.getenv("REDIS_U
 if redis_url:
     CACHES = {
         "default": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "BACKEND": "backend.cache.ResilientRedisCache",
             "LOCATION": redis_url,
             "KEY_PREFIX": "zylnora",
+            "OPTIONS": {
+                "socket_connect_timeout": 1.5,
+                "socket_timeout": 1.5,
+                "max_connections": 2 if IS_VERCEL else 5,
+            },
         }
     }
 else:
