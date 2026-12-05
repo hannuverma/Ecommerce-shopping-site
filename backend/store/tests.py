@@ -1,3 +1,298 @@
-from django.test import TestCase
+import tempfile
+from unittest.mock import patch
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from rest_framework.test import APITestCase
+from rest_framework.throttling import AnonRateThrottle
+from store.models import Category, Color, Size
 
-# Create your tests here.
+User = get_user_model()
+
+LOCAL_MEDIA_STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+
+class StoreAdminAPITests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.owner = User.objects.create_superuser(
+            email="owner@zylnora.com",
+            username="ZylnoraOwner",
+            password="StrongOwnerPass!2026",
+        )
+        self.shopper = User.objects.create_user(
+            email="shopper@example.com",
+            username="Shopper",
+            password="ShopperPass!2026",
+        )
+        self.category = Category.objects.create(name="Structured Totes")
+        self.color = Color.objects.create(name="Warm Cognac", hex_code="#9A5B36")
+        self.size = Size.objects.create(name="Medium", sort_order=2)
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_httponly_cookie_login_refresh_and_logout(self):
+        # Login sets HttpOnly cookies and omits tokens from JSON response body
+        login_res = self.client.post(
+            "/api/token/",
+            {"email": "owner@zylnora.com", "password": "StrongOwnerPass!2026"},
+            format="json",
+        )
+        self.assertEqual(login_res.status_code, 200)
+        self.assertTrue(login_res.data["authenticated"])
+        self.assertTrue(login_res.data["user"]["is_staff"])
+        self.assertNotIn("access", login_res.data)
+        self.assertNotIn("refresh", login_res.data)
+        self.assertIn("zylnora_access_token", login_res.cookies)
+        self.assertTrue(login_res.cookies["zylnora_access_token"]["httponly"])
+        self.assertIn("zylnora_refresh_token", login_res.cookies)
+        self.assertTrue(login_res.cookies["zylnora_refresh_token"]["httponly"])
+
+        # Cookie authenticates subsequent requests without Authorization header
+        who_res = self.client.get("/users/whoami/")
+        self.assertEqual(who_res.status_code, 200)
+        self.assertEqual(who_res.data["email"], "owner@zylnora.com")
+        self.assertTrue(who_res.data["is_staff"])
+        self.assertEqual(who_res["Cache-Control"], "no-store")
+
+        # Refresh works from cookie
+        refresh_res = self.client.post("/api/token/refresh/", {}, format="json")
+        self.assertEqual(refresh_res.status_code, 200)
+        self.assertTrue(refresh_res.data["refreshed"])
+
+        # Logout clears cookies cleanly
+        logout_res = self.client.post("/users/logout/")
+        self.assertEqual(logout_res.status_code, 200)
+        self.assertEqual(logout_res.cookies["zylnora_access_token"].value, "")
+
+    def test_whoami_returns_staff_flag(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get("/users/whoami/")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.data["is_staff"])
+
+        self.client.force_authenticate(user=self.shopper)
+        res2 = self.client.get("/users/whoami/")
+        self.assertEqual(res2.status_code, 200)
+        self.assertFalse(res2.data["is_staff"])
+
+    def test_non_staff_blocked_from_admin_mutations(self):
+        self.client.force_authenticate(user=self.shopper)
+        res1 = self.client.post("/store/announcements/", {"text": "Free Bags"})
+        self.assertEqual(res1.status_code, 403)
+
+        res2 = self.client.patch(
+            "/store/showcase-settings/", {"showcase_heading": "Hacked"}
+        )
+        self.assertEqual(res2.status_code, 403)
+
+    @override_settings(STORAGES=LOCAL_MEDIA_STORAGES)
+    def test_owner_crud_product_variant_image_and_showcase(self):
+        self.client.force_authenticate(user=self.owner)
+
+        res = self.client.post(
+            "/store/products/",
+            {
+                "name": "Zylnora Mini Tote",
+                "product_type": "HANDBAG",
+                "category": str(self.category.id),
+                "base_price": "425.00",
+                "material": "Florentine Leather",
+                "dimensions": '10" W x 8" H',
+                "closure_type": "Brass Snap",
+                "is_active": True,
+                "is_featured": True,
+                "showcase_order": 1,
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201)
+        product_id = res.data["id"]
+
+        var_res = self.client.post(
+            "/store/variants/",
+            {
+                "product": product_id,
+                "color": str(self.color.id),
+                "size": str(self.size.id),
+                "sku": "ZY-MINI-01",
+                "stock": 7,
+            },
+            format="json",
+        )
+        self.assertEqual(var_res.status_code, 201)
+
+        img_res = self.client.post(
+            "/store/images/",
+            {
+                "product": product_id,
+                "external_url": "/images/bag-tote-cognac.jpg",
+                "alt_text": "Mini Tote",
+                "is_primary": True,
+            },
+            format="json",
+        )
+        self.assertEqual(img_res.status_code, 201)
+        self.assertEqual(img_res.data["image_url"], "/images/bag-tote-cognac.jpg")
+
+        self.client.force_authenticate(user=None)
+        showcase_res = self.client.get("/store/products/showcase/")
+        self.assertEqual(showcase_res.status_code, 200)
+        self.assertEqual(len(showcase_res.data), 1)
+        self.assertEqual(showcase_res.data[0]["primary_image"], "/images/bag-tote-cognac.jpg")
+
+        self.client.force_authenticate(user=self.owner)
+        del_cat = self.client.delete(f"/store/categories/{self.category.id}/")
+        self.assertEqual(del_cat.status_code, 400)
+
+        gif_bytes = (
+            b"GIF87a\x01\x00\x01\x00\x80\x01\x00\x00\x00\x00ccc,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+        )
+        uploaded = SimpleUploadedFile("mini.gif", gif_bytes, content_type="image/gif")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with override_settings(
+                STORAGES={
+                    "default": {
+                        "BACKEND": "django.core.files.storage.FileSystemStorage",
+                        "OPTIONS": {"location": tmpdir},
+                    },
+                    "staticfiles": LOCAL_MEDIA_STORAGES["staticfiles"],
+                }
+            ):
+                upload_res = self.client.post(
+                    "/store/images/",
+                    {
+                        "product": product_id,
+                        "image_url": uploaded,
+                        "alt_text": "Uploaded Bag Photo",
+                        "is_primary": "true",
+                    },
+                    format="multipart",
+                )
+        self.assertEqual(upload_res.status_code, 201)
+        self.assertIn("mini", upload_res.data["image_url"])
+
+    def test_announcements_and_showcase_settings_crud(self):
+        self.client.force_authenticate(user=self.owner)
+
+        a1 = self.client.post(
+            "/store/announcements/",
+            {"text": "Complimentary Delivery", "is_active": True, "sort_order": 0},
+            format="json",
+        )
+        self.assertEqual(a1.status_code, 201)
+
+        a2 = self.client.post(
+            "/store/announcements/",
+            {"text": "Hidden Promo", "is_active": False, "sort_order": 1},
+            format="json",
+        )
+        self.assertEqual(a2.status_code, 201)
+
+        patch_res = self.client.patch(
+            "/store/showcase-settings/",
+            {
+                "announcement_enabled": True,
+                "showcase_heading": "Winter Curated Icons",
+                "hero_pairing_title": "Solis & Nocturne Set",
+            },
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertEqual(patch_res.data["showcase_heading"], "Winter Curated Icons")
+
+        self.client.force_authenticate(user=None)
+        pub_ann = self.client.get("/store/announcements/")
+        self.assertEqual(pub_ann.status_code, 200)
+        self.assertEqual(len(pub_ann.data), 1)
+        self.assertEqual(pub_ann.data[0]["text"], "Complimentary Delivery")
+
+        pub_set = self.client.get("/store/showcase-settings/")
+        self.assertEqual(pub_set.status_code, 200)
+        self.assertEqual(pub_set.data["hero_pairing_title"], "Solis & Nocturne Set")
+
+    def test_store_caching_hit_miss_bypass_and_signal_invalidation(self):
+        self.client.force_authenticate(user=self.owner)
+        create_res = self.client.post(
+            "/store/products/",
+            {
+                "name": "Zylnora Down Throw",
+                "product_type": "COMFORTER",
+                "category": str(self.category.id),
+                "base_price": "310.00",
+                "is_active": True,
+                "is_featured": False,
+            },
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, 201)
+        pid = create_res.data["id"]
+
+        # Staff reads bypass cache and return Cache-Control: no-store
+        staff_res = self.client.get("/store/products/")
+        self.assertEqual(staff_res.status_code, 200)
+        self.assertEqual(staff_res["X-Cache"], "BYPASS")
+        self.assertEqual(staff_res["Cache-Control"], "no-store")
+
+        # Anonymous storefront requests populate cache then serve HIT with 0 DB queries
+        self.client.force_authenticate(user=None)
+        first_pub = self.client.get("/store/products/")
+        self.assertEqual(first_pub.status_code, 200)
+        self.assertEqual(first_pub["X-Cache"], "MISS")
+
+        with self.assertNumQueries(0):
+            second_pub = self.client.get("/store/products/")
+        self.assertEqual(second_pub.status_code, 200)
+        self.assertEqual(second_pub["X-Cache"], "HIT")
+        self.assertEqual(second_pub.data[0]["name"], "Zylnora Down Throw")
+
+        # Mutation bumps version automatically via signal -> next GET misses and reflects fresh value
+        self.client.force_authenticate(user=self.owner)
+        self.client.patch(
+            f"/store/products/{pid}/",
+            {"name": "Zylnora Alpine Down Throw"},
+            format="json",
+        )
+
+        self.client.force_authenticate(user=None)
+        after_edit = self.client.get("/store/products/")
+        self.assertEqual(after_edit.status_code, 200)
+        self.assertEqual(after_edit["X-Cache"], "MISS")
+        self.assertEqual(after_edit.data[0]["name"], "Zylnora Alpine Down Throw")
+
+    def test_auth_and_anon_rate_limiting(self):
+        # Verify production login throttle (10/min) rejects the 11th request with 429
+        cache.clear()
+        for _ in range(10):
+            r = self.client.post(
+                "/api/token/",
+                {"email": "owner@zylnora.com", "password": "wrong-password"},
+                format="json",
+            )
+            self.assertEqual(r.status_code, 401)
+
+        throttled_login = self.client.post(
+            "/api/token/",
+            {"email": "owner@zylnora.com", "password": "wrong-password"},
+            format="json",
+        )
+        self.assertEqual(throttled_login.status_code, 429)
+
+        # Verify AnonRateThrottle triggers 429 on repeated public endpoint bursts
+        cache.clear()
+        with patch.object(
+            AnonRateThrottle,
+            "THROTTLE_RATES",
+            {"anon": "2/min", "user": "300/min"},
+        ):
+            for _ in range(2):
+                r = self.client.get("/store/categories/")
+                self.assertEqual(r.status_code, 200)
+
+            throttled_pub = self.client.get("/store/categories/")
+            self.assertEqual(throttled_pub.status_code, 429)

@@ -42,7 +42,7 @@ function AnimatedCounter({ to, suffix = "" }) {
   return <motion.span ref={ref}>{rounded}</motion.span>;
 }
 
-export default function HeroSection({ onExploreType }) {
+export default function HeroSection({ onExploreType, showcaseSettings }) {
   const heroRef = useRef(null);
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -59,7 +59,6 @@ export default function HeroSection({ onExploreType }) {
   const imgScale = useTransform(smoothProgress, [0, 1], [1.1, 1.18]);
   const floatCardY = useTransform(smoothProgress, [0, 1], [0, -34]);
 
-  // Subtle pointer 3D perspective tilt (desktop hover only)
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
   const rotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [4, -4]), {
@@ -85,6 +84,13 @@ export default function HeroSection({ onExploreType }) {
     mouseY.set(0);
   };
 
+  const eyebrow = showcaseSettings?.hero_eyebrow || "Autumn / Winter Atelier Collection";
+  const pairingLabel = showcaseSettings?.hero_pairing_label || "Curated Pairing";
+  const pairingTitle = showcaseSettings?.hero_pairing_title || "Le Grand Solis Tote & Nuage Ivory Down";
+  const pairingSubtitle =
+    showcaseSettings?.hero_pairing_subtitle ||
+    "Crafted in small seasonal batches with natural materials.";
+
   return (
     <section id="top" ref={heroRef} className="hero-section">
       {/* Ambient Radial Aura */}
@@ -106,7 +112,7 @@ export default function HeroSection({ onExploreType }) {
               className="hero-eyebrow-rule"
             />
             <Sparkles size={13} />
-            <span>Autumn / Winter Atelier Collection</span>
+            <span>{eyebrow}</span>
           </motion.div>
 
           <h1 className="hero-headline">
@@ -255,20 +261,20 @@ export default function HeroSection({ onExploreType }) {
                   marginBottom: "0.2rem",
                 }}
               >
-                Curated Pairing
+                {pairingLabel}
               </div>
               <div style={{ fontFamily: "var(--font-serif)", fontSize: "1.2rem", fontWeight: 500 }}>
-                Le Grand Solis Tote &amp; Nuage Ivory Down
+                {pairingTitle}
               </div>
               <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginTop: "0.2rem" }}>
-                Crafted in small seasonal batches with natural materials.
+                {pairingSubtitle}
               </div>
             </motion.div>
 
             {/* Mobile Sleek Corner Pill */}
             <div className="hero-mobile-pill">
               <Sparkles size={11} color="var(--accent-cognac)" />
-              <span>Florentine Leather &amp; Goose Down</span>
+              <span>{pairingTitle}</span>
             </div>
           </motion.div>
         </div>

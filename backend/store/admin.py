@@ -32,7 +32,19 @@ class ProductImageInline(admin.TabularInline):
 
 @admin.register(models.Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ("name", "product_type", "category", "base_price", "is_active")
-    list_filter = ("product_type", "is_active", "category")
+    list_display = ("name", "product_type", "category", "base_price", "is_featured", "showcase_order", "is_active")
+    list_filter = ("product_type", "is_active", "is_featured", "category")
     search_fields = ("name", "material", "fill_material")
     inlines = [ProductVariantInline, ProductImageInline]
+
+
+@admin.register(models.Announcement)
+class AnnouncementAdmin(admin.ModelAdmin):
+    list_display = ("text", "sort_order", "is_active", "created_at")
+    list_filter = ("is_active",)
+    ordering = ("sort_order", "created_at")
+
+
+@admin.register(models.ShowcaseSettings)
+class ShowcaseSettingsAdmin(admin.ModelAdmin):
+    list_display = ("showcase_heading", "announcement_enabled", "hero_pairing_title", "updated_at")

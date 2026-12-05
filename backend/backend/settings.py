@@ -32,9 +32,15 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DEBUG", True)
+DEBUG = os.getenv("DEBUG", "True").strip().lower() in ("1", "true", "yes", "on")
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,.onrender.com").split(",")
+    if host.strip()
+]
+if DEBUG and "testserver" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append("testserver")
 
 
 # Application definition
@@ -72,11 +78,23 @@ ROOT_URLCONF = 'backend.urls'
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "users.authentication.CookieJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": os.getenv("THROTTLE_ANON", "120/min"),
+        "user": os.getenv("THROTTLE_USER", "300/min"),
+        "login": os.getenv("THROTTLE_LOGIN", "10/min"),
+        "register": os.getenv("THROTTLE_REGISTER", "5/min"),
+        "refresh": os.getenv("THROTTLE_REFRESH", "30/min"),
+        "admin_upload": os.getenv("THROTTLE_UPLOAD", "30/min"),
+    },
 }
 
 TEMPLATES = [
@@ -100,7 +118,7 @@ WSGI_APPLICATION = 'backend.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-database_url = os.getenv("DATABASE_URL")
+database_url = None if os.getenv("USE_LOCAL_SQLITE") == "1" else os.getenv("DATABASE_URL")
 
 if database_url:
     tmpPostgres = urlparse(database_url)
@@ -123,6 +141,26 @@ else:
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
+
+redis_url = os.getenv("REDIS_URL")
+if redis_url:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": redis_url,
+            "KEY_PREFIX": "zylnora",
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "KEY_PREFIX": "zylnora",
+        }
+    }
+
+STORE_CACHE_TTL_CATALOG = int(os.getenv("STORE_CACHE_TTL_CATALOG", "600"))
+STORE_CACHE_TTL_TAXONOMY = int(os.getenv("STORE_CACHE_TTL_TAXONOMY", "1800"))
 
 
 
@@ -177,7 +215,21 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.getenv("SIMPLE_JWT_REFRESH_LIFETIME_DAYS", "1"))),
 }
 
-CORS_ALLOW_ALL_ORIGINS = True
+JWT_ACCESS_COOKIE_NAME = "zylnora_access_token"
+JWT_REFRESH_COOKIE_NAME = "zylnora_refresh_token"
+JWT_COOKIE_SECURE = os.getenv(
+    "JWT_COOKIE_SECURE", "False" if DEBUG else "True"
+).strip().lower() in ("1", "true", "yes", "on")
+JWT_COOKIE_SAMESITE = os.getenv("JWT_COOKIE_SAMESITE", "Lax")
+
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,https://blogging-site-4ccx.onrender.com",
+    ).split(",")
+    if origin.strip()
+]
 CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = [

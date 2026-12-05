@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from "react";
 import { MotionConfig, AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import { Check } from "lucide-react";
 import "./App.css";
 
 import Navbar from "./components/Navbar";
 import HeroSection from "./components/HeroSection";
+import ShowcaseSection from "./components/ShowcaseSection";
 import DualWorldsSection from "./components/DualWorldsSection";
 import CatalogSection from "./components/CatalogSection";
 import AtelierStorySection from "./components/AtelierStorySection";
@@ -15,10 +16,31 @@ import Footer from "./components/Footer";
 
 import { authApi } from "./api/client";
 import {
+  DEFAULT_SHOWCASE_SETTINGS,
+  fetchAnnouncements,
   fetchCuratedCategories,
   fetchCuratedProducts,
   fetchProductDetail,
+  fetchShowcaseSettings,
 } from "./data/curatedCatalog";
+
+const AdminRoutePage = lazy(() => import("./components/AdminRoutePage"));
+
+function normalizeRoute(path) {
+  const clean = (path || "/").replace(/\/+$/, "");
+  return clean || "/";
+}
+
+function readPersistedList(primaryKey, legacyKey) {
+  try {
+    const current = localStorage.getItem(primaryKey);
+    if (current !== null) return JSON.parse(current);
+    const legacy = localStorage.getItem(legacyKey);
+    return legacy ? JSON.parse(legacy) : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function App() {
   const { scrollYProgress } = useScroll();
@@ -28,67 +50,80 @@ export default function App() {
     restDelta: 0.001,
   });
 
+  const [pathname, setPathname] = useState(() => normalizeRoute(window.location.pathname));
+
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [showcaseSettings, setShowcaseSettings] = useState(DEFAULT_SHOWCASE_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // Filters
+  // Interactive UI States
   const [activeType, setActiveType] = useState("ALL");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [warmthFilter, setWarmthFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("featured");
 
-  // Interactive UI States
   const [activeProduct, setActiveProduct] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [user, setUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
   const [toast, setToast] = useState(null);
 
-  // Persistent Cart & Wishlist
-  const [cart, setCart] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("velour_cart") || "[]");
-    } catch {
-      return [];
-    }
-  });
-
-  const [wishlist, setWishlist] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("velour_wishlist") || "[]");
-    } catch {
-      return [];
-    }
-  });
+  const [cart, setCart] = useState(() => readPersistedList("zylnora_cart", "velour_cart"));
+  const [wishlist, setWishlist] = useState(() =>
+    readPersistedList("zylnora_wishlist", "velour_wishlist")
+  );
 
   const searchInputRef = useRef(null);
 
   useEffect(() => {
-    localStorage.setItem("velour_cart", JSON.stringify(cart));
+    const handlePopState = () => {
+      setPathname(normalizeRoute(window.location.pathname));
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const navigateTo = useCallback((targetPath) => {
+    const next = normalizeRoute(targetPath);
+    if (window.location.pathname !== next) {
+      window.history.pushState({}, "", next);
+    }
+    setPathname(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("zylnora_cart", JSON.stringify(cart));
   }, [cart]);
 
   useEffect(() => {
-    localStorage.setItem("velour_wishlist", JSON.stringify(wishlist));
+    localStorage.setItem("zylnora_wishlist", JSON.stringify(wishlist));
   }, [wishlist]);
 
-  // Load store catalog dynamically from API
+  // Load store catalog, showcase settings, and top announcements from API
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadStoreData() {
       try {
-        const [prodList, catList] = await Promise.all([
+        const [prodList, catList, annList, settings] = await Promise.all([
           fetchCuratedProducts({}, controller.signal),
           fetchCuratedCategories(controller.signal),
+          fetchAnnouncements({}, controller.signal).catch(() => []),
+          fetchShowcaseSettings(controller.signal).catch(() => DEFAULT_SHOWCASE_SETTINGS),
         ]);
 
         if (!controller.signal.aborted) {
           setProducts(prodList);
           setCategories(catList);
+          setAnnouncements(annList);
+          setShowcaseSettings(settings);
           setApiError(null);
         }
       } catch (err) {
@@ -103,30 +138,46 @@ export default function App() {
     }
 
     loadStoreData();
-
     return () => controller.abort();
   }, [reloadNonce]);
 
-  // Restore authenticated user session
+  // Verify HttpOnly cookie session on initial load
   useEffect(() => {
     let active = true;
 
     async function loadUser() {
-      const token = localStorage.getItem("velour_access_token");
-      if (!token) return;
       try {
         const profile = await authApi.whoami();
         if (active) setUser(profile);
       } catch {
-        authApi.logout();
+        if (active) setUser(null);
+      } finally {
+        if (active) setAuthChecking(false);
       }
     }
 
     loadUser();
-
     return () => {
       active = false;
     };
+  }, []);
+
+  const refreshStoreCatalog = useCallback(async () => {
+    try {
+      const [prodList, catList, annList, settings] = await Promise.all([
+        fetchCuratedProducts(),
+        fetchCuratedCategories(),
+        fetchAnnouncements().catch(() => []),
+        fetchShowcaseSettings().catch(() => DEFAULT_SHOWCASE_SETTINGS),
+      ]);
+      setProducts(prodList);
+      setCategories(catList);
+      setAnnouncements(annList);
+      setShowcaseSettings(settings);
+      setApiError(null);
+    } catch {
+      // Retain existing state if background sync fails
+    }
   }, []);
 
   const handleRetryCatalog = () => {
@@ -140,6 +191,12 @@ export default function App() {
     setTimeout(() => {
       setToast((prev) => (prev === message ? null : prev));
     }, 2600);
+  };
+
+  const handleLogout = async () => {
+    await authApi.logout();
+    setUser(null);
+    showToast("Signed out");
   };
 
   // Filtered & Sorted Products
@@ -172,7 +229,14 @@ export default function App() {
       );
     }
 
-    if (sortBy === "price-asc") {
+    if (sortBy === "featured") {
+      list.sort((a, b) => {
+        if (Boolean(a.is_featured) !== Boolean(b.is_featured)) {
+          return a.is_featured ? -1 : 1;
+        }
+        return (a.showcase_order ?? 0) - (b.showcase_order ?? 0);
+      });
+    } else if (sortBy === "price-asc") {
       list.sort((a, b) => Number(a.base_price) - Number(b.base_price));
     } else if (sortBy === "price-desc") {
       list.sort((a, b) => Number(b.base_price) - Number(a.base_price));
@@ -203,7 +267,7 @@ export default function App() {
       ? [variant.size_detail?.name, variant.color_detail?.name].filter(Boolean).join(" · ")
       : product.product_type === "COMFORTER"
       ? "Standard"
-      : "Atelier Classic";
+      : "Zylnora Classic";
     const image = product.primary_image || product.images?.[0]?.image_url || "";
 
     setCart((prev) => {
@@ -264,147 +328,191 @@ export default function App() {
   };
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const isAdminRoute = pathname === "/admin";
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="page-shell">
-        <motion.div className="scroll-progress-bar" style={{ scaleX }} aria-hidden="true" />
-
-        <Navbar
-          activeType={activeType}
-          onSelectType={setActiveType}
-          cartCount={cartCount}
-          wishlistCount={wishlist.length}
-          onOpenCart={() => setCartOpen(true)}
-          onOpenAuth={() => setAuthOpen(true)}
-          onFocusSearch={handleFocusSearch}
-          user={user}
-        />
-
-        <main style={{ flex: 1 }}>
-          <HeroSection onExploreType={handleExploreType} />
-
-          <DualWorldsSection onSelectWorld={handleExploreType} />
-
-          <CatalogSection
-            products={filteredProducts}
-            categories={categories}
-            activeType={activeType}
-            onSelectType={(type) => {
-              setActiveType(type);
-              if (type === "HANDBAG") setWarmthFilter("ALL");
+      {isAdminRoute ? (
+        <Suspense
+          fallback={
+            <div className="admin-gate-wrapper">
+              <div className="admin-gate-card" style={{ textAlign: "center" }}>
+                <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)" }}>
+                  Loading Zylnora Owner Studio...
+                </p>
+              </div>
+            </div>
+          }
+        >
+          <AdminRoutePage
+            user={user}
+            authChecking={authChecking}
+            showcaseSettings={showcaseSettings}
+            onAuthSuccess={(profile) => {
+              setUser(profile);
+              showToast(`Signed in as ${profile.username || profile.email}`);
             }}
-            selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            sortBy={sortBy}
-            onSortChange={setSortBy}
-            warmthFilter={warmthFilter}
-            onWarmthFilterChange={setWarmthFilter}
-            searchInputRef={searchInputRef}
-            loading={loading}
-            apiError={apiError}
-            onRetry={handleRetryCatalog}
-            wishlist={wishlist}
-            onToggleWishlist={handleToggleWishlist}
-            onQuickView={handleOpenProduct}
+            onLogout={handleLogout}
+            onRefreshStore={refreshStoreCatalog}
+            onNavigateStore={() => navigateTo("/")}
+            onNotify={showToast}
+          />
+        </Suspense>
+      ) : (
+        <div className="page-shell">
+          <motion.div className="scroll-progress-bar" style={{ scaleX }} aria-hidden="true" />
+
+          <Navbar
+            activeType={activeType}
+            onSelectType={setActiveType}
+            cartCount={cartCount}
+            wishlistCount={wishlist.length}
+            onOpenCart={() => setCartOpen(true)}
+            onOpenAuth={() => setAuthOpen(true)}
+            onFocusSearch={handleFocusSearch}
+            onOpenAdmin={() => navigateTo("/admin")}
+            user={user}
+            announcements={announcements}
+            announcementEnabled={showcaseSettings.announcement_enabled}
+          />
+
+          <main style={{ flex: 1 }}>
+            <HeroSection
+              onExploreType={handleExploreType}
+              showcaseSettings={showcaseSettings}
+            />
+
+            <ShowcaseSection
+              products={products}
+              showcaseSettings={showcaseSettings}
+              onQuickView={handleOpenProduct}
+              onAddToCart={handleAddToCart}
+            />
+
+            <DualWorldsSection onSelectWorld={handleExploreType} />
+
+            <CatalogSection
+              products={filteredProducts}
+              categories={categories}
+              activeType={activeType}
+              onSelectType={(type) => {
+                setActiveType(type);
+                if (type === "HANDBAG") setWarmthFilter("ALL");
+              }}
+              selectedCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              sortBy={sortBy}
+              onSortChange={setSortBy}
+              warmthFilter={warmthFilter}
+              onWarmthFilterChange={setWarmthFilter}
+              searchInputRef={searchInputRef}
+              loading={loading}
+              apiError={apiError}
+              onRetry={handleRetryCatalog}
+              wishlist={wishlist}
+              onToggleWishlist={handleToggleWishlist}
+              onQuickView={handleOpenProduct}
+              onAddToCart={handleAddToCart}
+            />
+
+            <AtelierStorySection />
+          </main>
+
+          <Footer
+            onSelectType={handleExploreType}
+            onOpenAdmin={() => navigateTo("/admin")}
+            onOpenAuth={() => navigateTo("/admin")}
+            user={user}
+          />
+
+          {/* Modals & Drawers */}
+          <ProductModal
+            product={activeProduct}
+            onClose={() => setActiveProduct(null)}
             onAddToCart={handleAddToCart}
           />
 
-          <AtelierStorySection />
-        </main>
+          <CartDrawer
+            isOpen={cartOpen}
+            onClose={() => setCartOpen(false)}
+            items={cart}
+            onUpdateQty={handleUpdateQty}
+            onRemoveItem={handleRemoveItem}
+            onClearCart={() => setCart([])}
+          />
 
-        <Footer onSelectType={handleExploreType} />
+          <AuthModal
+            isOpen={authOpen}
+            onClose={() => setAuthOpen(false)}
+            user={user}
+            onAuthSuccess={(profile) => {
+              setUser(profile);
+              showToast(`Signed in as ${profile.username || profile.email}`);
+            }}
+            onLogout={handleLogout}
+            onOpenAdmin={() => navigateTo("/admin")}
+          />
+        </div>
+      )}
 
-        {/* Modals & Drawers */}
-        <ProductModal
-          product={activeProduct}
-          onClose={() => setActiveProduct(null)}
-          onAddToCart={handleAddToCart}
-        />
-
-        <CartDrawer
-          isOpen={cartOpen}
-          onClose={() => setCartOpen(false)}
-          items={cart}
-          onUpdateQty={handleUpdateQty}
-          onRemoveItem={handleRemoveItem}
-          onClearCart={() => setCart([])}
-        />
-
-        <AuthModal
-          isOpen={authOpen}
-          onClose={() => setAuthOpen(false)}
-          user={user}
-          onAuthSuccess={(profile) => {
-            setUser(profile);
-            showToast(`Signed in as ${profile.username || profile.email}`);
-          }}
-          onLogout={() => {
-            authApi.logout();
-            setUser(null);
-            showToast("Signed out");
-          }}
-        />
-
-        {/* Floating Luxury Toast */}
-        <AnimatePresence>
-          {toast && (
-            <motion.div
-              key={toast}
-              initial={{ opacity: 0, y: 24, scale: 0.92, x: "-50%" }}
-              animate={{ opacity: 1, y: 0, scale: 1, x: "-50%" }}
-              exit={{ opacity: 0, y: 16, scale: 0.92, x: "-50%" }}
-              transition={{ type: "spring", stiffness: 380, damping: 28 }}
+      {/* Floating Luxury Toast (shared across Storefront & /admin) */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast}
+            initial={{ opacity: 0, y: 24, scale: 0.92, x: "-50%" }}
+            animate={{ opacity: 1, y: 0, scale: 1, x: "-50%" }}
+            exit={{ opacity: 0, y: 16, scale: 0.92, x: "-50%" }}
+            transition={{ type: "spring", stiffness: 380, damping: 28 }}
+            style={{
+              position: "fixed",
+              bottom: "max(1.25rem, env(safe-area-inset-bottom))",
+              left: "50%",
+              zIndex: 90,
+              maxWidth: "calc(100vw - 2rem)",
+              overflow: "hidden",
+              backgroundColor: "#1b1917",
+              color: "#faf7f2",
+              padding: "0.75rem 1.25rem",
+              borderRadius: "999px",
+              fontSize: "0.82rem",
+              fontWeight: 500,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.55rem",
+              boxShadow: "0 16px 36px rgba(0,0,0,0.24)",
+            }}
+          >
+            <Check size={15} color="var(--accent-brass)" style={{ flexShrink: 0 }} />
+            <span
               style={{
-                position: "fixed",
-                bottom: "max(1.25rem, env(safe-area-inset-bottom))",
-                left: "50%",
-                zIndex: 80,
-                maxWidth: "calc(100vw - 2rem)",
                 overflow: "hidden",
-                backgroundColor: "#1b1917",
-                color: "#faf7f2",
-                padding: "0.75rem 1.25rem",
-                borderRadius: "999px",
-                fontSize: "0.82rem",
-                fontWeight: 500,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.55rem",
-                boxShadow: "0 16px 36px rgba(0,0,0,0.24)",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
               }}
             >
-              <Check size={15} color="var(--accent-brass)" style={{ flexShrink: 0 }} />
-              <span
-                style={{
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {toast}
-              </span>
-              <motion.span
-                initial={{ scaleX: 1 }}
-                animate={{ scaleX: 0 }}
-                transition={{ duration: 2.6, ease: "linear" }}
-                style={{
-                  position: "absolute",
-                  left: "14px",
-                  right: "14px",
-                  bottom: "2px",
-                  height: "2px",
-                  backgroundColor: "var(--accent-brass)",
-                  opacity: 0.7,
-                  transformOrigin: "left",
-                }}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+              {toast}
+            </span>
+            <motion.span
+              initial={{ scaleX: 1 }}
+              animate={{ scaleX: 0 }}
+              transition={{ duration: 2.6, ease: "linear" }}
+              style={{
+                position: "absolute",
+                left: "14px",
+                right: "14px",
+                bottom: "2px",
+                height: "2px",
+                backgroundColor: "var(--accent-brass)",
+                opacity: 0.7,
+                transformOrigin: "left",
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </MotionConfig>
   );
 }

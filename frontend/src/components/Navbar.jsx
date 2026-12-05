@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from "framer-motion";
-import { ShoppingBag, Search, User, Heart, Menu, X, ArrowRight } from "lucide-react";
+import { ShoppingBag, Search, User, Heart, Menu, X, ArrowRight, SlidersHorizontal } from "lucide-react";
 
 const NAV_ITEMS = [
   { id: "ALL", label: "Collection", sub: "01" },
@@ -17,7 +17,10 @@ export default function Navbar({
   onOpenCart,
   onOpenAuth,
   onFocusSearch,
+  onOpenAdmin,
   user,
+  announcements = [],
+  announcementEnabled = true,
 }) {
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
@@ -53,29 +56,36 @@ export default function Navbar({
     }
   };
 
+  const activeAnnouncements = announcements.filter((a) => a.is_active !== false);
+  const showAnnouncementBar = announcementEnabled && activeAnnouncements.length > 0;
+  const isOwner = Boolean(user?.is_staff);
+
   return (
     <>
-      {/* Announcement Marquee */}
-      <div className="announcement-bar">
-        <div className="marquee-track">
-          {[0, 1].map((dup) => (
-            <div key={dup} style={{ display: "flex" }}>
-              <span className="announcement-item">
-                Complimentary White-Glove Delivery Over $250 <span className="announcement-dot" />
-              </span>
-              <span className="announcement-item">
-                Florentine Vegetable-Tanned Handbags <span className="announcement-dot" />
-              </span>
-              <span className="announcement-item">
-                750-Fill Power RDS European Goose Down Comforters <span className="announcement-dot" />
-              </span>
-              <span className="announcement-item">
-                30-Night Cloud Sleep Trial <span className="announcement-dot" />
-              </span>
+      {/* Dynamic Announcement Marquee */}
+      <AnimatePresence initial={false}>
+        {showAnnouncementBar && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className="announcement-bar"
+          >
+            <div className="marquee-track">
+              {[0, 1].map((dup) => (
+                <div key={dup} style={{ display: "flex" }}>
+                  {activeAnnouncements.map((item) => (
+                    <span key={`${dup}-${item.id}`} className="announcement-item">
+                      {item.text} <span className="announcement-dot" />
+                    </span>
+                  ))}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main Sticky Header */}
       <header className={`site-header ${scrolled ? "scrolled" : ""}`}>
@@ -120,12 +130,34 @@ export default function Navbar({
 
           {/* Center Brand */}
           <a href="#top" className="brand-logo" onClick={() => setActiveNav("ALL")}>
-            <span className="brand-title">Maison Vélour</span>
+            <span className="brand-title">Zylnora</span>
             <span className="brand-sub">Leather &amp; Down Atelier</span>
           </a>
 
           {/* Right Utility Actions */}
           <div className="nav-actions">
+            {isOwner && (
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.94 }}
+                type="button"
+                onClick={onOpenAdmin}
+                className="icon-pill-btn"
+                title="Open Owner Admin Studio"
+                style={{
+                  backgroundColor: "rgba(166, 109, 79, 0.14)",
+                  color: "var(--accent-cognac)",
+                  border: "1px solid rgba(166, 109, 79, 0.28)",
+                  fontWeight: 600,
+                }}
+              >
+                <SlidersHorizontal size={15} strokeWidth={2} />
+                <span className="admin-nav-btn-label" style={{ fontSize: "0.72rem", letterSpacing: "0.08em", textTransform: "uppercase" }}>
+                  Admin
+                </span>
+              </motion.button>
+            )}
+
             <motion.button
               whileTap={{ scale: 0.9 }}
               type="button"
@@ -235,7 +267,7 @@ export default function Navbar({
                 Atelier Menu
               </span>
               <span className="brand-title" style={{ fontSize: "1.15rem" }}>
-                Maison Vélour
+                Zylnora
               </span>
               <motion.button
                 whileTap={{ scale: 0.9, rotate: 90 }}
@@ -304,6 +336,25 @@ export default function Navbar({
                 transition={{ duration: 0.45, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
                 className="mobile-menu-footer"
               >
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenAdmin();
+                    }}
+                    className="btn-secondary"
+                    style={{
+                      width: "100%",
+                      borderColor: "var(--accent-cognac)",
+                      color: "var(--accent-cognac)",
+                    }}
+                  >
+                    <SlidersHorizontal size={16} />
+                    <span>Open Owner Admin Studio</span>
+                  </button>
+                )}
+
                 <div
                   style={{
                     display: "grid",

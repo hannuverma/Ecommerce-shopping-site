@@ -9,8 +9,10 @@ router.register(r'variants', views.ProductVariantViewSet, basename='variant')
 router.register(r'images', views.ProductImageViewSet, basename='image')
 router.register(r'colors', views.ColorViewSet, basename='color')
 router.register(r'sizes', views.SizeViewSet, basename='size')
+router.register(r'announcements', views.AnnouncementViewSet, basename='announcement')
 
 urlpatterns = [
     path('whoami/', views.whoami, name='whoami'),
+    path('showcase-settings/', views.showcase_settings, name='showcase-settings'),
     path('', include(router.urls)),
 ]

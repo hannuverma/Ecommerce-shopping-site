@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, LogOut, UserCheck } from "lucide-react";
+import { X, LogOut, UserCheck, SlidersHorizontal } from "lucide-react";
 import { authApi } from "../api/client";
 
-function AuthModalDialog({ onClose, user, onAuthSuccess, onLogout }) {
+function AuthModalDialog({ onClose, user, onAuthSuccess, onLogout, onOpenAdmin }) {
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -19,8 +19,8 @@ function AuthModalDialog({ onClose, user, onAuthSuccess, onLogout }) {
       if (mode === "register") {
         await authApi.register({ username, email, password });
       }
-      await authApi.login(email, password);
-      const profile = await authApi.whoami();
+      const loginRes = await authApi.login(email, password);
+      const profile = loginRes?.user || (await authApi.whoami());
       onAuthSuccess(profile);
       onClose();
     } catch (err) {
@@ -102,20 +102,56 @@ function AuthModalDialog({ onClose, user, onAuthSuccess, onLogout }) {
             <p style={{ fontSize: "0.88rem", color: "var(--text-secondary)", marginTop: "0.25rem" }}>
               {user.email}
             </p>
+            {user.is_staff && (
+              <span
+                style={{
+                  display: "inline-block",
+                  marginTop: "0.65rem",
+                  padding: "0.22rem 0.7rem",
+                  borderRadius: "999px",
+                  backgroundColor: "rgba(166, 109, 79, 0.14)",
+                  color: "var(--accent-cognac)",
+                  fontSize: "0.7rem",
+                  fontWeight: 600,
+                  letterSpacing: "0.12em",
+                  textTransform: "uppercase",
+                }}
+              >
+                Atelier Owner · Admin Access
+              </span>
+            )}
 
-            <motion.button
-              whileTap={{ scale: 0.97 }}
-              type="button"
-              onClick={() => {
-                onLogout();
-                onClose();
-              }}
-              className="btn-secondary"
-              style={{ marginTop: "1.75rem", width: "100%", justifyContent: "center" }}
-            >
-              <LogOut size={15} />
-              <span>Sign Out</span>
-            </motion.button>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem", marginTop: "1.5rem" }}>
+              {user.is_staff && onOpenAdmin && (
+                <motion.button
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAdmin();
+                  }}
+                  className="btn-primary btn-sheen"
+                  style={{ width: "100%", justifyContent: "center" }}
+                >
+                  <SlidersHorizontal size={15} />
+                  <span>Open Owner Admin Studio</span>
+                </motion.button>
+              )}
+
+              <motion.button
+                whileTap={{ scale: 0.97 }}
+                type="button"
+                onClick={() => {
+                  onLogout();
+                  onClose();
+                }}
+                className="btn-secondary"
+                style={{ width: "100%", justifyContent: "center" }}
+              >
+                <LogOut size={15} />
+                <span>Sign Out</span>
+              </motion.button>
+            </div>
           </div>
         ) : (
           <>
@@ -129,7 +165,7 @@ function AuthModalDialog({ onClose, user, onAuthSuccess, onLogout }) {
                   fontWeight: 600,
                 }}
               >
-                Maison Vélour Membership
+                Zylnora Membership
               </span>
               <h3 style={{ fontSize: "1.9rem", fontWeight: 400, marginTop: "0.2rem" }}>
                 {mode === "login" ? "Welcome Back" : "Join the Atelier"}
@@ -237,7 +273,7 @@ function AuthModalDialog({ onClose, user, onAuthSuccess, onLogout }) {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder="owner@zylnora.com"
                   className="search-input"
                   style={{ paddingLeft: "1rem" }}
                 />
@@ -302,7 +338,7 @@ function AuthModalDialog({ onClose, user, onAuthSuccess, onLogout }) {
   );
 }
 
-export default function AuthModal({ isOpen, onClose, user, onAuthSuccess, onLogout }) {
+export default function AuthModal({ isOpen, onClose, user, onAuthSuccess, onLogout, onOpenAdmin }) {
   useEffect(() => {
     if (!isOpen) return undefined;
     const prevOverflow = document.body.style.overflow;
@@ -325,6 +361,7 @@ export default function AuthModal({ isOpen, onClose, user, onAuthSuccess, onLogo
           user={user}
           onAuthSuccess={onAuthSuccess}
           onLogout={onLogout}
+          onOpenAdmin={onOpenAdmin}
         />
       )}
     </AnimatePresence>

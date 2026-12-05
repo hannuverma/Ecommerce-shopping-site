@@ -183,7 +183,7 @@ export default function CartDrawer({
                   </svg>
                   <h4 style={{ fontSize: "1.8rem", fontWeight: 400 }}>Order Confirmed</h4>
                   <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", marginTop: "0.5rem" }}>
-                    Thank you for choosing Maison Vélour. Our Florence &amp; bedding ateliers are
+                    Thank you for choosing Zylnora. Our Florence &amp; bedding ateliers are
                     preparing your pieces.
                   </p>
                 </motion.div>

@@ -1,6 +1,3 @@
-from enum import unique
-import uuid
-from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils.text import slugify
@@ -70,6 +67,14 @@ class Product(UUIDModel):
         max_digits=10, decimal_places=2, validators=[MinValueValidator(0)]
     )
     is_active = models.BooleanField(default=True)
+    is_featured = models.BooleanField(
+        default=False,
+        help_text="Display this product in the homepage Atelier Showcase",
+    )
+    showcase_order = models.PositiveIntegerField(
+        default=0,
+        help_text="Ordering inside the homepage Showcase (lowest shown first)",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -77,7 +82,7 @@ class Product(UUIDModel):
     dimensions = models.CharField(
         max_length=150,
         blank=True,
-        help_text="e.g., 12.5\" W x 9\" H x 4.5\" D / Strap drop: 22\"",
+        help_text='e.g., 12.5" W x 9" H x 4.5" D / Strap drop: 22"',
     )
     closure_type = models.CharField(
         max_length=100,
@@ -104,7 +109,13 @@ class Product(UUIDModel):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.name)
+            base_slug = slugify(self.name) or "atelier-piece"
+            slug = base_slug
+            counter = 1
+            while Product.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug = f"{base_slug}-{counter}"
+                counter += 1
+            self.slug = slug
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -182,3 +193,50 @@ class ProductImage(UUIDModel):
 
     class Meta:
         ordering = ["sort_order"]
+
+
+class Announcement(UUIDModel):
+    text = models.CharField(max_length=255)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["sort_order", "created_at"]
+
+    def __str__(self):
+        return self.text
+
+
+class ShowcaseSettings(models.Model):
+    announcement_enabled = models.BooleanField(default=True)
+    hero_eyebrow = models.CharField(
+        max_length=120, default="Autumn / Winter Atelier Collection"
+    )
+    hero_pairing_label = models.CharField(max_length=80, default="Curated Pairing")
+    hero_pairing_title = models.CharField(
+        max_length=160, default="Le Grand Solis Tote & Nuage Ivory Down"
+    )
+    hero_pairing_subtitle = models.CharField(
+        max_length=255,
+        default="Crafted in small seasonal batches with natural materials.",
+    )
+    showcase_heading = models.CharField(
+        max_length=120, default="Atelier Showcase"
+    )
+    showcase_subheading = models.CharField(
+        max_length=255,
+        default="Signature seasonal pieces curated directly by the house.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "Showcase Settings"
+
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def __str__(self):
+        return f"Showcase Settings ({self.showcase_heading})"

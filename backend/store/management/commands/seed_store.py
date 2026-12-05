@@ -3,7 +3,16 @@ from pathlib import Path
 from django.core.files import File
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from store.models import Category, Color, Size, Product, ProductVariant, ProductImage
+from store.models import (
+    Announcement,
+    Category,
+    Color,
+    Product,
+    ProductImage,
+    ProductVariant,
+    ShowcaseSettings,
+    Size,
+)
 
 
 CATEGORIES_DATA = [
@@ -35,6 +44,13 @@ SIZES_DATA = [
     ("King", 6),
 ]
 
+ANNOUNCEMENTS_DATA = [
+    "Complimentary White-Glove Delivery Over $250",
+    "Florentine Vegetable-Tanned Handbags",
+    "750-Fill Power RDS European Goose Down Comforters",
+    "30-Night Cloud Sleep Trial",
+]
+
 PRODUCTS_DATA = [
     {
         "name": "Le Grand Solis Structured Tote",
@@ -54,6 +70,8 @@ PRODUCTS_DATA = [
         "fill_material": "",
         "warmth_rating": "",
         "thread_count": None,
+        "is_featured": True,
+        "showcase_order": 1,
         "image_filename": "bag-tote-cognac.jpg",
         "image_alt": "Le Grand Solis Tote in Cognac",
         "variants": [
@@ -78,6 +96,8 @@ PRODUCTS_DATA = [
         "fill_material": "750 Fill Power RDS European White Goose Down",
         "warmth_rating": "All-Season",
         "thread_count": 450,
+        "is_featured": True,
+        "showcase_order": 2,
         "image_filename": "comforter-ivory-down.jpg",
         "image_alt": "Nuage Ivory Goose Down Comforter",
         "variants": [
@@ -102,6 +122,8 @@ PRODUCTS_DATA = [
         "fill_material": "",
         "warmth_rating": "",
         "thread_count": None,
+        "is_featured": True,
+        "showcase_order": 3,
         "image_filename": "bag-crossbody-espresso.jpg",
         "image_alt": "Atelier Half-Moon Crossbody in Espresso",
         "variants": [
@@ -126,6 +148,8 @@ PRODUCTS_DATA = [
         "fill_material": "320 GSM Hypoallergenic Cloud Microfiber",
         "warmth_rating": "Lightweight / Summer",
         "thread_count": 300,
+        "is_featured": False,
+        "showcase_order": 4,
         "image_filename": "comforter-sage-linen.jpg",
         "image_alt": "Linen Cloud Comforter in Sage",
         "variants": [
@@ -151,6 +175,8 @@ PRODUCTS_DATA = [
         "fill_material": "",
         "warmth_rating": "",
         "thread_count": None,
+        "is_featured": False,
+        "showcase_order": 5,
         "image_filename": "bag-satchel-ivory.jpg",
         "image_alt": "Palais Top-Handle Satchel in Cream Ivory",
         "variants": [
@@ -175,6 +201,8 @@ PRODUCTS_DATA = [
         "fill_material": "800 Fill Power Winter-Weight Goose Down",
         "warmth_rating": "Heavyweight / Winter",
         "thread_count": 600,
+        "is_featured": False,
+        "showcase_order": 6,
         "image_filename": "comforter-charcoal-sateen.jpg",
         "image_alt": "Nocturne Charcoal Sateen Comforter",
         "variants": [
@@ -186,13 +214,19 @@ PRODUCTS_DATA = [
 
 
 class Command(BaseCommand):
-    help = "Seed initial handbags, comforters, categories, variants, and product images into the database."
+    help = "Seed initial handbags, comforters, categories, announcements, showcase settings, variants, and product images."
 
     def handle(self, *args, **options):
         repo_root = Path(__file__).resolve().parents[4]
         images_dir = repo_root / "frontend" / "public" / "images"
 
         with transaction.atomic():
+            ShowcaseSettings.get_solo()
+
+            if not Announcement.objects.exists():
+                for idx, text in enumerate(ANNOUNCEMENTS_DATA):
+                    Announcement.objects.create(text=text, sort_order=idx, is_active=True)
+
             category_map = {}
             for cat in CATEGORIES_DATA:
                 obj, _ = Category.objects.get_or_create(
@@ -231,6 +265,8 @@ class Command(BaseCommand):
                         "warmth_rating": item["warmth_rating"],
                         "thread_count": item["thread_count"],
                         "is_active": True,
+                        "is_featured": item.get("is_featured", False),
+                        "showcase_order": item.get("showcase_order", 0),
                     },
                 )
 

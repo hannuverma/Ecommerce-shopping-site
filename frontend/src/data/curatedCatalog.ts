@@ -56,10 +56,41 @@ export interface CuratedProduct {
   warmth_rating: string | null;
   thread_count: number | null;
   is_active: boolean;
+  is_featured: boolean;
+  showcase_order: number;
   primary_image: string | null;
   images: CuratedProductImage[];
   variants: CuratedProductVariant[];
 }
+
+export interface StoreAnnouncement {
+  id: string;
+  text: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at?: string;
+}
+
+export interface ShowcaseSettings {
+  announcement_enabled: boolean;
+  hero_eyebrow: string;
+  hero_pairing_label: string;
+  hero_pairing_title: string;
+  hero_pairing_subtitle: string;
+  showcase_heading: string;
+  showcase_subheading: string;
+  updated_at?: string;
+}
+
+export const DEFAULT_SHOWCASE_SETTINGS: ShowcaseSettings = {
+  announcement_enabled: true,
+  hero_eyebrow: "Autumn / Winter Atelier Collection",
+  hero_pairing_label: "Curated Pairing",
+  hero_pairing_title: "Le Grand Solis Tote & Nuage Ivory Down",
+  hero_pairing_subtitle: "Crafted in small seasonal batches with natural materials.",
+  showcase_heading: "Atelier Showcase",
+  showcase_subheading: "Signature seasonal pieces curated directly by the house.",
+};
 
 interface PaginatedResponse<T> {
   results?: T[];
@@ -89,4 +120,19 @@ export async function fetchProductDetail(
   signal?: AbortSignal
 ): Promise<CuratedProduct> {
   return storeApi.getProductDetail(id, { signal });
+}
+
+export async function fetchAnnouncements(
+  params: Record<string, string | undefined> = {},
+  signal?: AbortSignal
+): Promise<StoreAnnouncement[]> {
+  const data = await storeApi.getAnnouncements(params, { signal });
+  return unwrapList<StoreAnnouncement>(data);
+}
+
+export async function fetchShowcaseSettings(
+  signal?: AbortSignal
+): Promise<ShowcaseSettings> {
+  const data = await storeApi.getShowcaseSettings({ signal });
+  return { ...DEFAULT_SHOWCASE_SETTINGS, ...(data || {}) };
 }

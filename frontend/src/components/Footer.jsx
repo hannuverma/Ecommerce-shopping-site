@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, SlidersHorizontal } from "lucide-react";
 
-export default function Footer({ onSelectType }) {
+export default function Footer({ onSelectType, onOpenAdmin, onOpenAuth, user }) {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
 
@@ -38,7 +38,7 @@ export default function Footer({ onSelectType }) {
                 textTransform: "uppercase",
               }}
             >
-              Maison Vélour
+              Zylnora
             </div>
             <p
               style={{
@@ -181,8 +181,25 @@ export default function Footer({ onSelectType }) {
             gap: "0.75rem",
           }}
         >
-          <span>© 2026 Maison Vélour Atelier. All rights reserved.</span>
-          <span>Handbags &amp; Comforters · Florence · Vienna</span>
+          <span>© 2026 Zylnora. All rights reserved.</span>
+          <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flexWrap: "wrap" }}>
+            <span>Handbags &amp; Comforters · Florence · Vienna</span>
+            <button
+              type="button"
+              onClick={() => (user?.is_staff ? onOpenAdmin?.() : onOpenAuth?.())}
+              className="link-underline"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.35rem",
+                color: "var(--accent-brass)",
+                fontSize: "0.76rem",
+              }}
+            >
+              <SlidersHorizontal size={12} />
+              <span>{user?.is_staff ? "Owner Admin Studio" : "Owner Sign In"}</span>
+            </button>
+          </div>
         </div>
       </div>
     </footer>
