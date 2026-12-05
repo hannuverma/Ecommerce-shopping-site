@@ -47,7 +47,7 @@ SIZES_DATA = [
 ]
 
 ANNOUNCEMENTS_DATA = [
-    "Complimentary White-Glove Delivery Over $250",
+    "Complimentary White-Glove Delivery Over ₹4,999",
     "Florentine Vegetable-Tanned Handbags",
     "750-Fill Power RDS European Goose Down Comforters",
     "30-Night Cloud Sleep Trial",

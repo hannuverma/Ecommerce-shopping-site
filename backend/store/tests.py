@@ -350,6 +350,25 @@ class StoreAdminAPITests(APITestCase):
         self.assertEqual(res.status_code, 400)
         self.assertIn("amazon_url", res.data)
 
+        long_amazon_url = (
+            "https://www.amazon.in/Zylnora-Italian-Leather-Structured-Tote/dp/B0ZYLNORA1?"
+            + "&".join(f"param_{i}={'x' * 40}" for i in range(18))
+        )
+        self.assertGreater(len(long_amazon_url), 800)
+        long_res = self.client.post(
+            "/store/products/",
+            {
+                "name": "Long URL Tote",
+                "product_type": "HANDBAG",
+                "category": str(self.category.id),
+                "base_price": "2499.00",
+                "amazon_url": long_amazon_url,
+            },
+            format="json",
+        )
+        self.assertEqual(long_res.status_code, 201)
+        self.assertEqual(long_res.data["amazon_url"], long_amazon_url)
+
     def test_admin_bootstrap_cache_and_bulk_reorder(self):
         # Non-staff user is blocked from /store/admin/bootstrap/
         self.client.force_authenticate(user=self.shopper)

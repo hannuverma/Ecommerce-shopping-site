@@ -63,10 +63,17 @@ async function request(path, options = {}, allowRetry = true) {
     } catch {
       errorData = { detail: res.statusText };
     }
-    const firstFieldError =
-      typeof errorData === "object" && errorData !== null
-        ? Object.values(errorData).flat().find((v) => typeof v === "string")
-        : null;
+    let firstFieldError = null;
+    if (typeof errorData === "object" && errorData !== null) {
+      for (const [key, val] of Object.entries(errorData)) {
+        if (key === "detail") continue;
+        const msg = Array.isArray(val) ? val.find((v) => typeof v === "string") : val;
+        if (typeof msg === "string") {
+          firstFieldError = `${key}: ${msg}`;
+          break;
+        }
+      }
+    }
     const err = new Error(errorData.detail || firstFieldError || `Request failed (${res.status})`);
     err.status = res.status;
     err.data = errorData;

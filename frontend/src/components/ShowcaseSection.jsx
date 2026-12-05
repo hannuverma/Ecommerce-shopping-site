@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Sparkles, ArrowRight, ExternalLink } from "lucide-react";
 import { resolveImageUrl } from "../api/client";
 import { getPrimaryMarketplace } from "../utils/marketplaces";
+import { formatRupees } from "../utils/currency";
 
 export default function ShowcaseSection({
   products = [],
@@ -124,7 +125,7 @@ export default function ShowcaseSection({
                       </h3>
                     </div>
                     <span className="tabular-nums product-card-price">
-                      ${Number(displayPrice).toFixed(0)}
+                      {formatRupees(displayPrice)}
                     </span>
                   </div>
 

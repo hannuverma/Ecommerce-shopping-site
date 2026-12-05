@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Heart, Eye, ExternalLink } from "lucide-react";
 import { resolveImageUrl } from "../api/client";
 import { getPrimaryMarketplace } from "../utils/marketplaces";
+import { formatRupees } from "../utils/currency";
 
 export default function ProductCard({
   product,
@@ -159,7 +160,7 @@ export default function ProductCard({
               transition={{ duration: 0.2 }}
               className="tabular-nums product-card-price"
             >
-              ${Number(displayPrice).toFixed(0)}
+              {formatRupees(displayPrice)}
             </motion.span>
           </AnimatePresence>
         </div>

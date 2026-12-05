@@ -76,19 +76,19 @@ class Product(UUIDModel):
         help_text="Ordering inside the homepage Showcase (lowest shown first)",
     )
     amazon_url = models.URLField(
-        max_length=500,
+        max_length=4000,
         blank=True,
         validators=[URLValidator(schemes=["http", "https"])],
         help_text="External purchase URL on Amazon",
     )
     flipkart_url = models.URLField(
-        max_length=500,
+        max_length=4000,
         blank=True,
         validators=[URLValidator(schemes=["http", "https"])],
         help_text="External purchase URL on Flipkart",
     )
     myntra_url = models.URLField(
-        max_length=500,
+        max_length=4000,
         blank=True,
         validators=[URLValidator(schemes=["http", "https"])],
         help_text="External purchase URL on Myntra",

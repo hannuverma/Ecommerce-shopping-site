@@ -24,6 +24,7 @@ import {
 import { storeApi, resolveImageUrl } from "../api/client";
 import { DEFAULT_SHOWCASE_SETTINGS } from "../data/curatedCatalog";
 import { MARKETPLACE_META, getPrimaryMarketplace } from "../utils/marketplaces";
+import { formatRupees } from "../utils/currency";
 
 const unwrapList = (res) => (Array.isArray(res) ? res : res?.results || []);
 
@@ -471,7 +472,7 @@ function ProductEditor({
           </div>
 
           <div>
-            <label className="admin-label">Base Price ($ USD) *</label>
+            <label className="admin-label">Base Price (₹ INR) *</label>
             <input
               type="number"
               step="0.01"
@@ -479,7 +480,7 @@ function ProductEditor({
               required
               value={basePrice}
               onChange={(e) => setBasePrice(e.target.value)}
-              placeholder="450.00"
+              placeholder="2499.00"
               className="admin-input"
             />
           </div>
@@ -846,7 +847,7 @@ function ProductEditor({
                           {v.size_detail?.name} · {v.color_detail?.name}
                         </div>
                         <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                          SKU: {v.sku} · ${Number(v.effective_price).toFixed(2)}
+                          SKU: {v.sku} · {formatRupees(v.effective_price, { alwaysDecimals: true })}
                         </div>
                       </div>
                     </div>
@@ -943,7 +944,7 @@ function ProductEditor({
                 </div>
 
                 <div>
-                  <label className="admin-label">Price Override ($)</label>
+                  <label className="admin-label">Price Override (₹)</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1867,7 +1868,7 @@ function AdminDashboardContent({
                             <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: "0.15rem" }}>
                               {p.product_type} · {p.category?.name || "Uncategorized"} ·{" "}
                               <strong style={{ color: "var(--text-primary)" }}>
-                                ${Number(p.base_price).toFixed(2)}
+                                {formatRupees(p.base_price, { alwaysDecimals: true })}
                               </strong>{" "}
                               · {p.variants?.length || 0} variants ·{" "}
                               <span style={{ color: getPrimaryMarketplace(p) ? "var(--accent-sage)" : "var(--text-muted)" }}>
@@ -2037,7 +2038,7 @@ function AdminDashboardContent({
                                 {p.name}
                               </div>
                               <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                                ${Number(p.base_price).toFixed(0)} · {p.product_type}
+                                {formatRupees(p.base_price)} · {p.product_type}
                               </div>
                             </div>
                           </div>
@@ -2129,7 +2130,7 @@ function AdminDashboardContent({
                                 {p.name}
                               </div>
                               <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                                ${Number(p.base_price).toFixed(0)} · {p.category?.name}
+                                {formatRupees(p.base_price)} · {p.category?.name}
                               </div>
                             </div>
                           </div>

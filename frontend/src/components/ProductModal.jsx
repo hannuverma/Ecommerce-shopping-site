@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronDown, ShieldCheck, Truck, ExternalLink } from "lucide-react";
 import { resolveImageUrl } from "../api/client";
 import { getPrimaryMarketplace } from "../utils/marketplaces";
+import { formatRupees } from "../utils/currency";
 
 function ProductModalDialog({ product, onClose }) {
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
@@ -112,7 +113,7 @@ function ProductModalDialog({ product, onClose }) {
                 color: "var(--text-primary)",
               }}
             >
-              ${Number(price).toFixed(2)}
+              {formatRupees(price, { alwaysDecimals: true })}
             </motion.div>
           </AnimatePresence>
 
@@ -220,7 +221,7 @@ function ProductModalDialog({ product, onClose }) {
                   textDecoration: "none",
                 }}
               >
-                <span>Buy Now — ${Number(price).toFixed(2)}</span>
+                <span>Buy Now — {formatRupees(price, { alwaysDecimals: true })}</span>
                 <ExternalLink size={15} />
               </motion.a>
             ) : (
