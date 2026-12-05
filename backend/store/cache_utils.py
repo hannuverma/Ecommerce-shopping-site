@@ -1,9 +1,11 @@
+from contextvars import ContextVar
 import hashlib
 from django.conf import settings
 from django.core.cache import cache
 from rest_framework.response import Response
 
 VERSION_KEY = "store:cache:version"
+_cache_dirty_ctx = ContextVar("store_cache_dirty", default=None)
 
 
 def get_store_cache_version():
@@ -15,12 +17,49 @@ def get_store_cache_version():
     return version
 
 
-def bump_store_cache_version(**kwargs):
-    """Invalidate all cached public storefront responses atomically."""
+def _flush_store_cache_version():
     try:
         cache.incr(VERSION_KEY)
     except ValueError:
         cache.set(VERSION_KEY, 1, timeout=None)
+
+
+def flush_pending_cache_bump():
+    """Flush any coalesced mutation bump immediately and clear the dirty flag."""
+    state = _cache_dirty_ctx.get()
+    if state is not None and state["dirty"]:
+        state["dirty"] = False
+        _flush_store_cache_version()
+
+
+def bump_store_cache_version(**kwargs):
+    """
+    Invalidate cached store responses atomically.
+    Coalesces multiple cascade signal bumps within a single HTTP request into one Redis call.
+    """
+    state = _cache_dirty_ctx.get()
+    if state is not None:
+        state["dirty"] = True
+        return
+    _flush_store_cache_version()
+
+
+class StoreCacheCoalesceMiddleware:
+    """Coalesce all save/delete signal cache invalidations per request into a single Redis bump."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        state = {"dirty": False}
+        token = _cache_dirty_ctx.set(state)
+        try:
+            return self.get_response(request)
+        finally:
+            try:
+                flush_pending_cache_bump()
+            finally:
+                _cache_dirty_ctx.reset(token)
 
 
 def is_public_cacheable_request(request):
@@ -69,6 +108,7 @@ def cached_public_response(prefix, request, producer, ttl=None):
 
     response = producer()
     if response.status_code == 200:
+        flush_pending_cache_bump()
         write_key = build_store_cache_key(prefix, request)
         cache.set(write_key, response.data, timeout=cache_ttl)
         response["X-Cache"] = "MISS"

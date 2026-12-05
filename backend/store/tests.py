@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from rest_framework.test import APITestCase
 from rest_framework.throttling import AnonRateThrottle
-from store.models import Announcement, Category, Color, Size
+from store.models import Announcement, Category, Color, ProductImage, ProductVariant, Size
 
 User = get_user_model()
 
@@ -438,3 +438,34 @@ class StoreAdminAPITests(APITestCase):
         ):
             c.set("sample_key", {"ok": True}, timeout=60)
             self.assertEqual(c.get("sample_key"), {"ok": True})
+
+    def test_cascade_delete_coalesces_cache_bump_to_once_per_request(self):
+        self.client.force_authenticate(user=self.owner)
+        p_res = self.client.post(
+            "/store/products/",
+            {
+                "name": "Coalesce Delete Bag",
+                "product_type": "HANDBAG",
+                "category": str(self.category.id),
+                "base_price": "250.00",
+            },
+            format="json",
+        )
+        pid = p_res.data["id"]
+        ProductVariant.objects.create(
+            product_id=pid,
+            color=self.color,
+            size=self.size,
+            sku="CD-001",
+            stock=2,
+        )
+        ProductImage.objects.create(
+            product_id=pid,
+            image_url="/images/bag-tote-cognac.jpg",
+            is_primary=True,
+        )
+
+        with patch("store.cache_utils._flush_store_cache_version") as mock_flush:
+            del_res = self.client.delete(f"/store/products/{pid}/")
+            self.assertEqual(del_res.status_code, 204)
+            mock_flush.assert_called_once()

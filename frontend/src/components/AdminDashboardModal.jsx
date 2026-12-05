@@ -235,44 +235,44 @@ function ProductEditor({
   };
 
   const handleSetPrimaryImage = async (imgId) => {
-    setSubBusy(true);
+    const prevProduct = product;
+    const nextImages = (product.images || []).map((img) => ({
+      ...img,
+      is_primary: img.id === imgId,
+    }));
+    const primaryObj = nextImages.find((img) => img.id === imgId);
+    onSaved({
+      ...product,
+      images: nextImages,
+      primary_image: primaryObj?.image_url || product.primary_image,
+    });
+    onNotify("Updated primary photo");
+
     try {
       await storeApi.updateProductImage(imgId, { is_primary: true });
-      const nextImages = (product.images || []).map((img) => ({
-        ...img,
-        is_primary: img.id === imgId,
-      }));
-      const primaryObj = nextImages.find((img) => img.id === imgId);
-      onSaved({
-        ...product,
-        images: nextImages,
-        primary_image: primaryObj?.image_url || product.primary_image,
-      });
-      onNotify("Updated primary photo");
     } catch (err) {
+      onSaved(prevProduct);
       setError(err.message || "Failed to set primary photo.");
-    } finally {
-      setSubBusy(false);
     }
   };
 
   const handleDeleteImage = async (imgId) => {
-    setSubBusy(true);
+    const prevProduct = product;
+    const nextImages = (product.images || []).filter((img) => img.id !== imgId);
+    const nextPrimary =
+      nextImages.find((img) => img.is_primary) || nextImages[0] || null;
+    onSaved({
+      ...product,
+      images: nextImages,
+      primary_image: nextPrimary?.image_url || null,
+    });
+    onNotify("Removed photo");
+
     try {
       await storeApi.deleteProductImage(imgId);
-      const nextImages = (product.images || []).filter((img) => img.id !== imgId);
-      const nextPrimary =
-        nextImages.find((img) => img.is_primary) || nextImages[0] || null;
-      onSaved({
-        ...product,
-        images: nextImages,
-        primary_image: nextPrimary?.image_url || null,
-      });
-      onNotify("Removed photo");
     } catch (err) {
+      onSaved(prevProduct);
       setError(err.message || "Failed to remove photo.");
-    } finally {
-      setSubBusy(false);
     }
   };
 
@@ -316,36 +316,34 @@ function ProductEditor({
   };
 
   const handleUpdateVariantStock = async (variantId, nextStock) => {
+    const prevProduct = product;
     const cleanStock = Math.max(0, Number(nextStock) || 0);
-    setSubBusy(true);
+    onSaved({
+      ...product,
+      variants: (product.variants || []).map((v) =>
+        v.id === variantId ? { ...v, stock: cleanStock } : v
+      ),
+    });
     try {
       await storeApi.updateVariant(variantId, { stock: cleanStock });
-      onSaved({
-        ...product,
-        variants: (product.variants || []).map((v) =>
-          v.id === variantId ? { ...v, stock: cleanStock } : v
-        ),
-      });
     } catch (err) {
+      onSaved(prevProduct);
       setError(err.message || "Failed to update stock.");
-    } finally {
-      setSubBusy(false);
     }
   };
 
   const handleDeleteVariant = async (variantId) => {
-    setSubBusy(true);
+    const prevProduct = product;
+    onSaved({
+      ...product,
+      variants: (product.variants || []).filter((v) => v.id !== variantId),
+    });
+    onNotify("Deleted variant");
     try {
       await storeApi.deleteVariant(variantId);
-      onSaved({
-        ...product,
-        variants: (product.variants || []).filter((v) => v.id !== variantId),
-      });
-      onNotify("Deleted variant");
     } catch (err) {
+      onSaved(prevProduct);
       setError(err.message || "Failed to delete variant.");
-    } finally {
-      setSubBusy(false);
     }
   };
 
@@ -1351,20 +1349,19 @@ function AdminDashboardContent({
   };
 
   const handleDeleteProduct = async (productId) => {
-    setBusy(true);
+    const prevProducts = products;
+    const nextProducts = products.filter((p) => p.id !== productId);
+    setConfirmDeleteId(null);
+    setProducts(nextProducts);
+    pushStorefrontSlice({ products: nextProducts });
+    onNotify("Product deleted");
+
     try {
       await storeApi.deleteProduct(productId);
-      setConfirmDeleteId(null);
-      setProducts((prev) => {
-        const next = prev.filter((p) => p.id !== productId);
-        pushStorefrontSlice({ products: next });
-        return next;
-      });
-      onNotify("Product deleted");
     } catch (err) {
+      setProducts(prevProducts);
+      pushStorefrontSlice({ products: prevProducts });
       setError(err.message || "Failed to delete product.");
-    } finally {
-      setBusy(false);
     }
   };
 

@@ -15,6 +15,7 @@ from .cache_utils import (
     StorePublicCacheMixin,
     bump_store_cache_version,
     cached_public_response,
+    flush_pending_cache_bump,
     get_store_cache_version,
 )
 
@@ -90,6 +91,8 @@ class ProductViewSet(ProtectedDeleteMixin, StorePublicCacheMixin, viewsets.Model
     ordering = ["-is_featured", "showcase_order", "-created_at"]
 
     def get_queryset(self):
+        if self.action == "destroy":
+            return models.Product.objects.all()
         queryset = super().get_queryset()
 
         include_inactive = self.request.query_params.get("include_inactive") == "true"
@@ -307,6 +310,8 @@ class ProductVariantViewSet(StorePublicCacheMixin, viewsets.ModelViewSet):
     lookup_field = "id"
 
     def get_queryset(self):
+        if self.action == "destroy":
+            return models.ProductVariant.objects.all()
         queryset = super().get_queryset()
         product_id = self.request.query_params.get("product")
         if product_id:
@@ -332,6 +337,8 @@ class ProductImageViewSet(StorePublicCacheMixin, viewsets.ModelViewSet):
         return throttles
 
     def get_queryset(self):
+        if self.action == "destroy":
+            return models.ProductImage.objects.all()
         queryset = super().get_queryset()
         product_id = self.request.query_params.get("product")
         if product_id:
@@ -483,6 +490,7 @@ def admin_bootstrap(request):
         "showcase_settings": serializers.ShowcaseSettingsSerializer(settings_obj).data,
     }
     ttl = getattr(settings, "STORE_CACHE_TTL_CATALOG", 600)
+    flush_pending_cache_bump()
     write_key = f"store:admin:bootstrap:v{get_store_cache_version()}"
     cache.set(write_key, payload, timeout=ttl)
 
