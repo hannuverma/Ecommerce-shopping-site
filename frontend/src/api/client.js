@@ -33,7 +33,6 @@ const SKIP_REFRESH_PATHS = new Set([
   "/api/token/",
   "/api/token/refresh/",
   "/users/logout/",
-  "/users/register",
 ]);
 
 async function request(path, options = {}, allowRetry = true) {
@@ -157,12 +156,6 @@ export const authApi = {
     return request("/api/token/", {
       method: "POST",
       body: JSON.stringify({ email, password }),
-    });
-  },
-  register: async ({ username, email, password }) => {
-    return request("/users/register", {
-      method: "POST",
-      body: JSON.stringify({ username, email, password }),
     });
   },
   whoami: () => request("/users/whoami/", {}, true),

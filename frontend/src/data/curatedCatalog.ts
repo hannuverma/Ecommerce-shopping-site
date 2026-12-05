@@ -58,6 +58,9 @@ export interface CuratedProduct {
   is_active: boolean;
   is_featured: boolean;
   showcase_order: number;
+  amazon_url?: string | null;
+  flipkart_url?: string | null;
+  myntra_url?: string | null;
   primary_image: string | null;
   images: CuratedProductImage[];
   variants: CuratedProductVariant[];

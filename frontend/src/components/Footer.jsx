@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, Check, SlidersHorizontal } from "lucide-react";
 
-export default function Footer({ onSelectType, onOpenAdmin, onOpenAuth, user }) {
+export default function Footer({ onSelectType, onOpenAdmin, user }) {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
 
@@ -186,7 +186,7 @@ export default function Footer({ onSelectType, onOpenAdmin, onOpenAuth, user }) 
             <span>Handbags &amp; Comforters · Florence · Vienna</span>
             <button
               type="button"
-              onClick={() => (user?.is_staff ? onOpenAdmin?.() : onOpenAuth?.())}
+              onClick={() => onOpenAdmin?.()}
               className="link-underline"
               style={{
                 display: "inline-flex",

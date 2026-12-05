@@ -28,7 +28,6 @@ export default function CatalogSection({
   wishlist,
   onToggleWishlist,
   onQuickView,
-  onAddToCart,
 }) {
   const hasFilters =
     activeType !== "ALL" ||
@@ -391,7 +390,6 @@ export default function CatalogSection({
                   isWishlisted={wishlist.includes(product.id)}
                   onToggleWishlist={onToggleWishlist}
                   onQuickView={onQuickView}
-                  onAddToCart={onAddToCart}
                 />
               ))}
             </AnimatePresence>

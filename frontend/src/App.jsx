@@ -10,8 +10,6 @@ import DualWorldsSection from "./components/DualWorldsSection";
 import CatalogSection from "./components/CatalogSection";
 import AtelierStorySection from "./components/AtelierStorySection";
 import ProductModal from "./components/ProductModal";
-import CartDrawer from "./components/CartDrawer";
-import AuthModal from "./components/AuthModal";
 import Footer from "./components/Footer";
 
 import { authApi } from "./api/client";
@@ -68,13 +66,10 @@ export default function App() {
   const [sortBy, setSortBy] = useState("featured");
 
   const [activeProduct, setActiveProduct] = useState(null);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [toast, setToast] = useState(null);
 
-  const [cart, setCart] = useState(() => readPersistedList("zylnora_cart", "velour_cart"));
   const [wishlist, setWishlist] = useState(() =>
     readPersistedList("zylnora_wishlist", "velour_wishlist")
   );
@@ -97,10 +92,6 @@ export default function App() {
     setPathname(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
-
-  useEffect(() => {
-    localStorage.setItem("zylnora_cart", JSON.stringify(cart));
-  }, [cart]);
 
   useEffect(() => {
     localStorage.setItem("zylnora_wishlist", JSON.stringify(wishlist));
@@ -259,55 +250,6 @@ export default function App() {
     }
   };
 
-  const handleAddToCart = (product, variant, quantity = 1) => {
-    const variantId = variant?.id || "default";
-    const key = `${product.id}__${variantId}`;
-    const price = variant?.effective_price || product.base_price;
-    const variantLabel = variant
-      ? [variant.size_detail?.name, variant.color_detail?.name].filter(Boolean).join(" · ")
-      : product.product_type === "COMFORTER"
-      ? "Standard"
-      : "Zylnora Classic";
-    const image = product.primary_image || product.images?.[0]?.image_url || "";
-
-    setCart((prev) => {
-      const existing = prev.find((item) => item.key === key);
-      if (existing) {
-        return prev.map((item) =>
-          item.key === key ? { ...item, quantity: item.quantity + quantity } : item
-        );
-      }
-      return [
-        ...prev,
-        {
-          key,
-          productId: product.id,
-          name: product.name,
-          price,
-          variantLabel,
-          image,
-          quantity,
-        },
-      ];
-    });
-
-    showToast(`Added ${product.name} to your bag`);
-  };
-
-  const handleUpdateQty = (key, newQty) => {
-    if (newQty <= 0) {
-      setCart((prev) => prev.filter((item) => item.key !== key));
-      return;
-    }
-    setCart((prev) =>
-      prev.map((item) => (item.key === key ? { ...item, quantity: newQty } : item))
-    );
-  };
-
-  const handleRemoveItem = (key) => {
-    setCart((prev) => prev.filter((item) => item.key !== key));
-  };
-
   const handleToggleWishlist = (productId) => {
     setWishlist((prev) =>
       prev.includes(productId)
@@ -327,7 +269,6 @@ export default function App() {
     setTimeout(() => searchInputRef.current?.focus(), 420);
   };
 
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const isAdminRoute = pathname === "/admin";
 
   return (
@@ -365,10 +306,7 @@ export default function App() {
           <Navbar
             activeType={activeType}
             onSelectType={setActiveType}
-            cartCount={cartCount}
             wishlistCount={wishlist.length}
-            onOpenCart={() => setCartOpen(true)}
-            onOpenAuth={() => setAuthOpen(true)}
             onFocusSearch={handleFocusSearch}
             onOpenAdmin={() => navigateTo("/admin")}
             user={user}
@@ -386,7 +324,6 @@ export default function App() {
               products={products}
               showcaseSettings={showcaseSettings}
               onQuickView={handleOpenProduct}
-              onAddToCart={handleAddToCart}
             />
 
             <DualWorldsSection onSelectWorld={handleExploreType} />
@@ -414,7 +351,6 @@ export default function App() {
               wishlist={wishlist}
               onToggleWishlist={handleToggleWishlist}
               onQuickView={handleOpenProduct}
-              onAddToCart={handleAddToCart}
             />
 
             <AtelierStorySection />
@@ -423,36 +359,13 @@ export default function App() {
           <Footer
             onSelectType={handleExploreType}
             onOpenAdmin={() => navigateTo("/admin")}
-            onOpenAuth={() => navigateTo("/admin")}
             user={user}
           />
 
-          {/* Modals & Drawers */}
+          {/* Product Modal */}
           <ProductModal
             product={activeProduct}
             onClose={() => setActiveProduct(null)}
-            onAddToCart={handleAddToCart}
-          />
-
-          <CartDrawer
-            isOpen={cartOpen}
-            onClose={() => setCartOpen(false)}
-            items={cart}
-            onUpdateQty={handleUpdateQty}
-            onRemoveItem={handleRemoveItem}
-            onClearCart={() => setCart([])}
-          />
-
-          <AuthModal
-            isOpen={authOpen}
-            onClose={() => setAuthOpen(false)}
-            user={user}
-            onAuthSuccess={(profile) => {
-              setUser(profile);
-              showToast(`Signed in as ${profile.username || profile.email}`);
-            }}
-            onLogout={handleLogout}
-            onOpenAdmin={() => navigateTo("/admin")}
           />
         </div>
       )}

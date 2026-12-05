@@ -124,7 +124,7 @@ export default function AdminRoutePage({
             </div>
             <h1 style={{ fontSize: "1.85rem", fontWeight: 400 }}>Owner Access Required</h1>
             <p style={{ fontSize: "0.88rem", color: "var(--text-secondary)", marginTop: "0.5rem", lineHeight: 1.6 }}>
-              You are currently signed in as <strong>{user.email}</strong>, which is a shopper account without admin privileges.
+              You are currently signed in as <strong>{user.email}</strong>, which does not have owner admin privileges.
             </p>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem", marginTop: "1.5rem" }}>

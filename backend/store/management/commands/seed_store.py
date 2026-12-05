@@ -1,8 +1,10 @@
 from decimal import Decimal
 from pathlib import Path
+from urllib.parse import quote_plus
 from django.core.files import File
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils.text import slugify
 from store.models import (
     Announcement,
     Category,
@@ -249,6 +251,24 @@ class Command(BaseCommand):
                 size_map[name] = obj
 
             for item in PRODUCTS_DATA:
+                existing = Product.objects.filter(slug=item["slug"]).first()
+                query = quote_plus(f"Zylnora {item['name']}")
+                amazon_url = (
+                    existing.amazon_url
+                    if existing and existing.amazon_url
+                    else item.get("amazon_url", f"https://www.amazon.in/s?k={query}")
+                )
+                flipkart_url = (
+                    existing.flipkart_url
+                    if existing and existing.flipkart_url
+                    else item.get("flipkart_url", f"https://www.flipkart.com/search?q={query}")
+                )
+                myntra_url = (
+                    existing.myntra_url
+                    if existing and existing.myntra_url
+                    else item.get("myntra_url", f"https://www.myntra.com/{slugify(item['name'])}")
+                )
+
                 product, created = Product.objects.update_or_create(
                     slug=item["slug"],
                     defaults={
@@ -267,6 +287,9 @@ class Command(BaseCommand):
                         "is_active": True,
                         "is_featured": item.get("is_featured", False),
                         "showcase_order": item.get("showcase_order", 0),
+                        "amazon_url": amazon_url,
+                        "flipkart_url": flipkart_url,
+                        "myntra_url": myntra_url,
                     },
                 )
 

@@ -1,29 +1,23 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Plus, Minus, Check, ChevronDown, ShieldCheck, Truck } from "lucide-react";
+import { X, ChevronDown, ShieldCheck, Truck, ExternalLink } from "lucide-react";
 import { resolveImageUrl } from "../api/client";
+import { getProductMarketplaces } from "../utils/marketplaces";
 
-function ProductModalDialog({ product, onClose, onAddToCart }) {
+function ProductModalDialog({ product, onClose }) {
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
-  const [quantity, setQuantity] = useState(1);
   const [openAccordion, setOpenAccordion] = useState("specs");
-  const [addedSuccess, setAddedSuccess] = useState(false);
 
   const variants = product.variants || [];
   const activeVariant = variants[selectedVariantIdx] || null;
   const price = activeVariant?.effective_price || product.base_price || "0.00";
+  const marketplaces = getProductMarketplaces(product);
   const imageUrl =
     resolveImageUrl(product.primary_image) ||
     resolveImageUrl(product.images?.[0]?.image_url) ||
     (product.product_type === "COMFORTER"
       ? "/images/comforter-ivory-down.jpg"
       : "/images/bag-tote-cognac.jpg");
-
-  const handleAdd = () => {
-    onAddToCart(product, activeVariant, quantity);
-    setAddedSuccess(true);
-    setTimeout(() => setAddedSuccess(false), 1400);
-  };
 
   return (
     <motion.div
@@ -209,88 +203,65 @@ function ProductModalDialog({ product, onClose, onAddToCart }) {
             </div>
           )}
 
-          {/* Quantity & Add to Bag */}
-          <div style={{ display: "flex", gap: "0.75rem", marginTop: "1.6rem", alignItems: "center" }}>
+          {/* Marketplace Purchase Redirects */}
+          <div style={{ marginTop: "1.5rem" }}>
             <div
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                border: "1px solid var(--border-strong)",
-                borderRadius: "999px",
-                height: "48px",
-                paddingInline: "0.45rem",
-                flexShrink: 0,
+                fontSize: "0.75rem",
+                fontWeight: 600,
+                textTransform: "uppercase",
+                letterSpacing: "0.09em",
+                marginBottom: "0.65rem",
+                color: "var(--text-primary)",
               }}
             >
-              <motion.button
-                whileTap={{ scale: 0.82 }}
-                type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                style={{ padding: "0.45rem" }}
-                aria-label="Decrease quantity"
-              >
-                <Minus size={15} />
-              </motion.button>
-              <span className="tabular-nums" style={{ minWidth: "1.75rem", textAlign: "center", fontWeight: 600 }}>
-                {quantity}
-              </span>
-              <motion.button
-                whileTap={{ scale: 0.82 }}
-                type="button"
-                onClick={() => setQuantity((q) => q + 1)}
-                style={{ padding: "0.45rem" }}
-                aria-label="Increase quantity"
-              >
-                <Plus size={15} />
-              </motion.button>
+              Purchase via Official Storefront
             </div>
 
-            <motion.button
-              whileTap={{ scale: 0.97 }}
-              type="button"
-              onClick={handleAdd}
-              className="btn-primary btn-sheen"
-              style={{
-                flex: 1,
-                justifyContent: "center",
-                height: "48px",
-                paddingInline: "1rem",
-                backgroundColor: addedSuccess ? "var(--accent-sage)" : undefined,
-              }}
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                {addedSuccess ? (
-                  <motion.span
-                    key="added"
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}
+            {marketplaces.length > 0 ? (
+              <div className="marketplace-links-grid">
+                {marketplaces.map((mp) => (
+                  <motion.a
+                    key={mp.id}
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.97 }}
+                    href={mp.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="marketplace-cta-btn"
+                    style={{
+                      backgroundColor: mp.bg,
+                      color: mp.text,
+                      borderColor: mp.border,
+                    }}
                   >
-                    <Check size={16} />
-                    <span>Added to Bag</span>
-                  </motion.span>
-                ) : (
-                  <motion.span
-                    key="idle"
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                  >
-                    Add — ${(Number(price) * quantity).toFixed(2)}
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </motion.button>
+                    <span>{mp.cta}</span>
+                    <ExternalLink size={14} />
+                  </motion.a>
+                ))}
+              </div>
+            ) : (
+              <div
+                style={{
+                  padding: "0.85rem 1rem",
+                  borderRadius: "12px",
+                  backgroundColor: "var(--bg-secondary)",
+                  fontSize: "0.84rem",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                External marketplace purchase links are being updated for this piece.
+              </div>
+            )}
           </div>
 
           {/* Trust Perks */}
           <div className="trust-perks-row">
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
-              <Truck size={15} /> Complimentary shipping over $250
+              <Truck size={15} /> Fulfilled by Amazon, Flipkart &amp; Myntra
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
-              <ShieldCheck size={15} /> Authenticity guaranteed
+              <ShieldCheck size={15} /> Official Zylnora authentic listing
             </span>
           </div>
 
@@ -385,7 +356,7 @@ function ProductModalDialog({ product, onClose, onAddToCart }) {
   );
 }
 
-export default function ProductModal({ product, onClose, onAddToCart }) {
+export default function ProductModal({ product, onClose }) {
   useEffect(() => {
     if (!product) return undefined;
     const prevOverflow = document.body.style.overflow;
@@ -407,7 +378,6 @@ export default function ProductModal({ product, onClose, onAddToCart }) {
           key={product.id}
           product={product}
           onClose={onClose}
-          onAddToCart={onAddToCart}
         />
       )}
     </AnimatePresence>

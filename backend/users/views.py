@@ -1,24 +1,14 @@
-import os
 from datetime import timedelta
 from django.conf import settings
-from dotenv import load_dotenv
-from google.auth.transport import requests as google_requests
-from google.oauth2 import id_token
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
-from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from . import serializers
-from .models import User
-from .throttles import LoginRateThrottle, RefreshRateThrottle, RegisterRateThrottle
-
-load_dotenv()
-
-CLIENT_ID = os.getenv("CLIENT_ID")
+from .throttles import LoginRateThrottle, RefreshRateThrottle
 
 
 def _set_jwt_cookies(response, access_token=None, refresh_token=None):
@@ -145,66 +135,6 @@ def logout_view(request):
 @permission_classes([AllowAny])
 def is_healthy(request):
     return Response({"status": "healthy"}, status=status.HTTP_200_OK)
-
-
-@api_view(["POST"])
-@permission_classes([AllowAny])
-@throttle_classes([RegisterRateThrottle])
-def create_user(request):
-    serializer = serializers.UserSerializer(data=request.data)
-    if serializer.is_valid():
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-
-@api_view(["POST"])
-@permission_classes([AllowAny])
-@throttle_classes([LoginRateThrottle])
-def google_login(request):
-    token = request.data.get("token")
-
-    try:
-        idinfo = id_token.verify_oauth2_token(
-            token, google_requests.Request(), CLIENT_ID
-        )
-        email = idinfo["email"]
-        name = idinfo.get("name", email.split("@")[0])
-        avatar = idinfo.get("picture")
-
-        user, created = User.objects.get_or_create(
-            email=email,
-            defaults={
-                "username": name,
-                "avatar": avatar,
-            },
-        )
-        if not user.is_active:
-            return Response({"detail": "Account disabled"}, status=403)
-
-        if not created and avatar:
-            user.avatar = avatar
-            user.save()
-
-        refresh = RefreshToken.for_user(user)
-        response = Response(
-            {
-                "authenticated": True,
-                "user": serializers.UserSerializer(user).data,
-            },
-            status=status.HTTP_200_OK,
-        )
-        _set_jwt_cookies(
-            response,
-            access_token=str(refresh.access_token),
-            refresh_token=str(refresh),
-        )
-        return response
-
-    except ValueError:
-        return Response({"error": "Invalid token"}, status=400)
-    except Exception as exc:
-        return Response({"error": str(exc)}, status=500)
 
 
 @api_view(["GET"])

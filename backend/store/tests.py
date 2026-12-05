@@ -117,10 +117,16 @@ class StoreAdminAPITests(APITestCase):
                 "is_active": True,
                 "is_featured": True,
                 "showcase_order": 1,
+                "amazon_url": "https://www.amazon.in/dp/B0ZYLNORA01",
+                "flipkart_url": "https://www.flipkart.com/zylnora-mini-tote/p/itm123",
+                "myntra_url": "https://www.myntra.com/handbags/zylnora/mini-tote/123/buy",
             },
             format="json",
         )
         self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.data["amazon_url"], "https://www.amazon.in/dp/B0ZYLNORA01")
+        self.assertEqual(res.data["flipkart_url"], "https://www.flipkart.com/zylnora-mini-tote/p/itm123")
+        self.assertEqual(res.data["myntra_url"], "https://www.myntra.com/handbags/zylnora/mini-tote/123/buy")
         product_id = res.data["id"]
 
         var_res = self.client.post(
@@ -154,6 +160,9 @@ class StoreAdminAPITests(APITestCase):
         self.assertEqual(showcase_res.status_code, 200)
         self.assertEqual(len(showcase_res.data), 1)
         self.assertEqual(showcase_res.data[0]["primary_image"], "/images/bag-tote-cognac.jpg")
+        self.assertEqual(showcase_res.data[0]["amazon_url"], "https://www.amazon.in/dp/B0ZYLNORA01")
+        self.assertEqual(showcase_res.data[0]["flipkart_url"], "https://www.flipkart.com/zylnora-mini-tote/p/itm123")
+        self.assertEqual(showcase_res.data[0]["myntra_url"], "https://www.myntra.com/handbags/zylnora/mini-tote/123/buy")
 
         self.client.force_authenticate(user=self.owner)
         del_cat = self.client.delete(f"/store/categories/{self.category.id}/")
@@ -305,3 +314,38 @@ class StoreAdminAPITests(APITestCase):
 
             throttled_pub = self.client.get("/store/categories/")
             self.assertEqual(throttled_pub.status_code, 429)
+
+    def test_register_routes_removed_and_owner_only_login(self):
+        # Customer registration routes must not exist
+        for reg_path in ("/users/register", "/users/register/"):
+            res = self.client.post(
+                reg_path,
+                {"username": "Test", "email": "guest@example.com", "password": "Password123!"},
+                format="json",
+            )
+            self.assertEqual(res.status_code, 404)
+
+        # Non-staff user accounts are rejected from signing in via /api/token/
+        shopper_login = self.client.post(
+            "/api/token/",
+            {"email": "shopper@example.com", "password": "ShopperPass!2026"},
+            format="json",
+        )
+        self.assertEqual(shopper_login.status_code, 401)
+        self.assertNotIn("zylnora_access_token", shopper_login.cookies)
+
+    def test_product_rejects_unsafe_marketplace_urls(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.post(
+            "/store/products/",
+            {
+                "name": "Unsafe Link Tote",
+                "product_type": "HANDBAG",
+                "category": str(self.category.id),
+                "base_price": "200.00",
+                "amazon_url": "javascript:alert(1)",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("amazon_url", res.data)

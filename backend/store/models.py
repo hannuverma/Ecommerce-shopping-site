@@ -1,4 +1,4 @@
-from django.core.validators import MinValueValidator
+from django.core.validators import MinValueValidator, URLValidator
 from django.db import models
 from django.utils.text import slugify
 from uuid_utils.compat import uuid7
@@ -74,6 +74,24 @@ class Product(UUIDModel):
     showcase_order = models.PositiveIntegerField(
         default=0,
         help_text="Ordering inside the homepage Showcase (lowest shown first)",
+    )
+    amazon_url = models.URLField(
+        max_length=500,
+        blank=True,
+        validators=[URLValidator(schemes=["http", "https"])],
+        help_text="External purchase URL on Amazon",
+    )
+    flipkart_url = models.URLField(
+        max_length=500,
+        blank=True,
+        validators=[URLValidator(schemes=["http", "https"])],
+        help_text="External purchase URL on Flipkart",
+    )
+    myntra_url = models.URLField(
+        max_length=500,
+        blank=True,
+        validators=[URLValidator(schemes=["http", "https"])],
+        help_text="External purchase URL on Myntra",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

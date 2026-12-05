@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { storeApi, resolveImageUrl } from "../api/client";
 import { DEFAULT_SHOWCASE_SETTINGS } from "../data/curatedCatalog";
+import { MARKETPLACE_META, getProductMarketplaces } from "../utils/marketplaces";
 
 const unwrapList = (res) => (Array.isArray(res) ? res : res?.results || []);
 
@@ -87,6 +88,11 @@ function ProductEditor({
   const [showcaseOrder, setShowcaseOrder] = useState(
     String(product?.showcase_order ?? 0)
   );
+  const [marketplaceUrls, setMarketplaceUrls] = useState({
+    amazon_url: product?.amazon_url || "",
+    flipkart_url: product?.flipkart_url || "",
+    myntra_url: product?.myntra_url || "",
+  });
 
   // Quick inline category creation
   const [showNewCat, setShowNewCat] = useState(false);
@@ -145,6 +151,9 @@ function ProductEditor({
         is_active: isActive,
         is_featured: isFeatured,
         showcase_order: Number(showcaseOrder) || 0,
+        amazon_url: marketplaceUrls.amazon_url.trim(),
+        flipkart_url: marketplaceUrls.flipkart_url.trim(),
+        myntra_url: marketplaceUrls.myntra_url.trim(),
         dimensions: productType === "HANDBAG" ? dimensions.trim() : "",
         closure_type: productType === "HANDBAG" ? closureType.trim() : "",
         fill_material: productType === "COMFORTER" ? fillMaterial.trim() : "",
@@ -553,6 +562,36 @@ function ProductEditor({
             placeholder="Condition with neutral beeswax balm or delicate cold wash..."
             className="admin-input"
           />
+        </div>
+
+        <div
+          style={{
+            paddingTop: "0.5rem",
+            borderTop: "1px solid var(--border-subtle)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "0.75rem",
+          }}
+        >
+          <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--accent-cognac)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+            Marketplace Purchase Redirect Links
+          </div>
+          <div className="admin-form-grid">
+            {MARKETPLACE_META.map((mp) => (
+              <div key={mp.id}>
+                <label className="admin-label">{mp.label} URL</label>
+                <input
+                  type="url"
+                  value={marketplaceUrls[mp.field] || ""}
+                  onChange={(e) =>
+                    setMarketplaceUrls((prev) => ({ ...prev, [mp.field]: e.target.value }))
+                  }
+                  placeholder={`https://www.${mp.id === "amazon" ? "amazon.in/dp/..." : `${mp.id}.com/...`}`}
+                  className="admin-input"
+                />
+              </div>
+            ))}
+          </div>
         </div>
 
         <div
@@ -1718,6 +1757,36 @@ function AdminDashboardContent({
                                 ${Number(p.base_price).toFixed(2)}
                               </strong>{" "}
                               · {p.variants?.length || 0} variants
+                            </div>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.35rem" }}>
+                              {getProductMarketplaces(p).map((mp) => (
+                                <span
+                                  key={mp.id}
+                                  style={{
+                                    fontSize: "0.64rem",
+                                    fontWeight: 600,
+                                    padding: "0.12rem 0.48rem",
+                                    borderRadius: "999px",
+                                    backgroundColor: mp.pillBg,
+                                    color: mp.pillText,
+                                  }}
+                                >
+                                  {mp.label}
+                                </span>
+                              ))}
+                              {getProductMarketplaces(p).length === 0 && (
+                                <span
+                                  style={{
+                                    fontSize: "0.64rem",
+                                    padding: "0.12rem 0.48rem",
+                                    borderRadius: "999px",
+                                    backgroundColor: "var(--bg-secondary)",
+                                    color: "var(--text-muted)",
+                                  }}
+                                >
+                                  No marketplace links
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>

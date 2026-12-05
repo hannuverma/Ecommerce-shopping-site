@@ -5,10 +5,6 @@ class LoginRateThrottle(AnonRateThrottle):
     scope = "login"
 
 
-class RegisterRateThrottle(AnonRateThrottle):
-    scope = "register"
-
-
 class RefreshRateThrottle(AnonRateThrottle):
     scope = "refresh"
 

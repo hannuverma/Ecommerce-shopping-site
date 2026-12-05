@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
 from django.contrib.auth import get_user_model
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -27,6 +28,15 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class MyTokenSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        if not self.user.is_staff:
+            raise AuthenticationFailed(
+                "Only store owner accounts are permitted to sign in.",
+                code="owner_only",
+            )
+        return data
+
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)

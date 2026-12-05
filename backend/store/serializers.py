@@ -145,6 +145,9 @@ class ProductListSerializer(serializers.ModelSerializer):
             "is_active",
             "is_featured",
             "showcase_order",
+            "amazon_url",
+            "flipkart_url",
+            "myntra_url",
             "primary_image",
             "images",
             "variants",
@@ -183,6 +186,9 @@ class ProductDetailSerializer(serializers.ModelSerializer):
             "is_active",
             "is_featured",
             "showcase_order",
+            "amazon_url",
+            "flipkart_url",
+            "myntra_url",
             "primary_image",
             # Handbag-specific
             "dimensions",
@@ -222,6 +228,9 @@ class ProductWriteSerializer(serializers.ModelSerializer):
             "is_active",
             "is_featured",
             "showcase_order",
+            "amazon_url",
+            "flipkart_url",
+            "myntra_url",
             "dimensions",
             "closure_type",
             "fill_material",
@@ -229,6 +238,12 @@ class ProductWriteSerializer(serializers.ModelSerializer):
             "thread_count",
         ]
         read_only_fields = ["id", "slug"]
+
+    def validate(self, attrs):
+        for field in ("amazon_url", "flipkart_url", "myntra_url"):
+            if field in attrs and attrs[field] is not None:
+                attrs[field] = attrs[field].strip()
+        return attrs
 
 
 class AnnouncementSerializer(serializers.ModelSerializer):

@@ -110,7 +110,6 @@ REST_FRAMEWORK = {
         "anon": os.getenv("THROTTLE_ANON", "120/min"),
         "user": os.getenv("THROTTLE_USER", "300/min"),
         "login": os.getenv("THROTTLE_LOGIN", "10/min"),
-        "register": os.getenv("THROTTLE_REGISTER", "5/min"),
         "refresh": os.getenv("THROTTLE_REFRESH", "30/min"),
         "admin_upload": os.getenv("THROTTLE_UPLOAD", "30/min"),
     },

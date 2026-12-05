@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from "framer-motion";
-import { ShoppingBag, Search, User, Heart, Menu, X, ArrowRight, SlidersHorizontal } from "lucide-react";
+import { Search, Heart, Menu, X, ArrowRight, SlidersHorizontal } from "lucide-react";
 
 const NAV_ITEMS = [
   { id: "ALL", label: "Collection", sub: "01" },
@@ -12,10 +12,7 @@ const NAV_ITEMS = [
 export default function Navbar({
   activeType,
   onSelectType,
-  cartCount,
   wishlistCount,
-  onOpenCart,
-  onOpenAuth,
   onFocusSearch,
   onOpenAdmin,
   user,
@@ -169,31 +166,6 @@ export default function Navbar({
               <Search size={18} strokeWidth={1.7} />
             </motion.button>
 
-            <motion.button
-              whileTap={{ scale: 0.9 }}
-              type="button"
-              onClick={onOpenAuth}
-              className="icon-pill-btn"
-              aria-label="Account"
-              title={user ? `Signed in as ${user.username || user.email}` : "Account"}
-            >
-              <User size={18} strokeWidth={1.7} />
-              {user && (
-                <span
-                  className="user-name-text"
-                  style={{
-                    fontSize: "0.75rem",
-                    maxWidth: "85px",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {user.username || user.email.split("@")[0]}
-                </span>
-              )}
-            </motion.button>
-
             <div
               className="icon-pill-btn wishlist-nav-btn"
               title="Saved items"
@@ -217,26 +189,6 @@ export default function Navbar({
                 </motion.span>
               )}
             </div>
-
-            <motion.button
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.93 }}
-              type="button"
-              onClick={onOpenCart}
-              className="icon-pill-btn bag-pill-btn"
-              aria-label="Open shopping bag"
-            >
-              <ShoppingBag size={17} strokeWidth={1.8} />
-              <motion.span
-                key={cartCount}
-                initial={{ scale: 0.75 }}
-                animate={{ scale: 1 }}
-                transition={{ type: "spring", stiffness: 500, damping: 22 }}
-                className="tabular-nums bag-count-badge"
-              >
-                {cartCount}
-              </motion.span>
-            </motion.button>
           </div>
         </div>
       </header>
@@ -355,57 +307,28 @@ export default function Navbar({
                   </button>
                 )}
 
-                <div
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onFocusSearch();
+                  }}
                   style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "0.65rem",
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "0.5rem",
+                    padding: "0.85rem 1rem",
+                    borderRadius: "12px",
+                    backgroundColor: "var(--bg-secondary)",
+                    fontSize: "0.82rem",
+                    fontWeight: 500,
                   }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onOpenAuth();
-                    }}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "0.5rem",
-                      padding: "0.85rem 1rem",
-                      borderRadius: "12px",
-                      backgroundColor: "var(--bg-secondary)",
-                      fontSize: "0.82rem",
-                      fontWeight: 500,
-                    }}
-                  >
-                    <User size={16} />
-                    <span>{user ? user.username || "Member" : "Account"}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onFocusSearch();
-                    }}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "0.5rem",
-                      padding: "0.85rem 1rem",
-                      borderRadius: "12px",
-                      backgroundColor: "var(--bg-secondary)",
-                      fontSize: "0.82rem",
-                      fontWeight: 500,
-                    }}
-                  >
-                    <Search size={16} />
-                    <span>Search Pieces</span>
-                  </button>
-                </div>
+                  <Search size={16} />
+                  <span>Search Pieces</span>
+                </button>
 
                 <div
                   style={{
@@ -429,19 +352,6 @@ export default function Navbar({
                   </span>
                   <strong style={{ color: "var(--text-primary)" }}>{wishlistCount} pieces</strong>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onOpenCart();
-                  }}
-                  className="btn-primary btn-sheen"
-                  style={{ width: "100%", paddingBlock: "0.95rem" }}
-                >
-                  <ShoppingBag size={16} />
-                  <span>Open Bag ({cartCount})</span>
-                </button>
               </motion.div>
             </div>
           </motion.div>

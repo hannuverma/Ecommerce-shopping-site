@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Heart, Eye, ShoppingBag, Check } from "lucide-react";
+import { Heart, Eye, ExternalLink } from "lucide-react";
 import { resolveImageUrl } from "../api/client";
+import { getProductMarketplaces } from "../utils/marketplaces";
 
 export default function ProductCard({
   product,
@@ -9,14 +10,13 @@ export default function ProductCard({
   isWishlisted,
   onToggleWishlist,
   onQuickView,
-  onAddToCart,
 }) {
   const variants = product.variants || [];
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
-  const [addedPulse, setAddedPulse] = useState(false);
 
   const activeVariant = variants[selectedVariantIdx] || null;
   const displayPrice = activeVariant?.effective_price || product.base_price || "0.00";
+  const marketplaces = getProductMarketplaces(product);
   const imageUrl =
     resolveImageUrl(product.primary_image) ||
     resolveImageUrl(product.images?.[0]?.image_url) ||
@@ -35,13 +35,6 @@ export default function ProductCard({
       uniqueColors.push({ idx, name: colorName, hex });
     }
   });
-
-  const handleQuickAdd = (e) => {
-    e.stopPropagation();
-    onAddToCart(product, activeVariant, 1);
-    setAddedPulse(true);
-    setTimeout(() => setAddedPulse(false), 1200);
-  };
 
   return (
     <motion.article
@@ -117,39 +110,14 @@ export default function ProductCard({
           <motion.button
             whileTap={{ scale: 0.94 }}
             type="button"
-            onClick={handleQuickAdd}
-            className="quick-action-btn quick-action-primary"
-            style={{
-              backgroundColor: addedPulse ? "var(--accent-sage)" : undefined,
+            onClick={(e) => {
+              e.stopPropagation();
+              onQuickView(product);
             }}
+            className="quick-action-btn quick-action-primary"
           >
-            <AnimatePresence mode="wait" initial={false}>
-              {addedPulse ? (
-                <motion.span
-                  key="added"
-                  initial={{ opacity: 0, scale: 0.7 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.7 }}
-                  transition={{ duration: 0.18 }}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
-                >
-                  <Check size={13} strokeWidth={2.4} />
-                  <span>Added</span>
-                </motion.span>
-              ) : (
-                <motion.span
-                  key="add"
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.18 }}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
-                >
-                  <ShoppingBag size={13} />
-                  <span>Add to Bag</span>
-                </motion.span>
-              )}
-            </AnimatePresence>
+            <ExternalLink size={13} />
+            <span>Buy Options</span>
           </motion.button>
         </div>
       </div>
@@ -227,6 +195,30 @@ export default function ProductCard({
             </span>
           )}
         </div>
+
+        {marketplaces.length > 0 && (
+          <div className="marketplace-chips-row">
+            {marketplaces.map((mp) => (
+              <a
+                key={mp.id}
+                href={mp.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="marketplace-chip"
+                style={{
+                  backgroundColor: mp.pillBg,
+                  color: mp.pillText,
+                  borderColor: mp.pillBorder,
+                }}
+                title={`${mp.cta} in a new tab`}
+              >
+                <span>{mp.label}</span>
+                <ExternalLink size={10} />
+              </a>
+            ))}
+          </div>
+        )}
       </div>
     </motion.article>
   );
