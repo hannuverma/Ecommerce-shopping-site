@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { Sparkles, ArrowRight, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 import { getPrimaryMarketplace } from "../utils/marketplaces";
 import { formatRupees } from "../utils/currency";
 import {
@@ -9,7 +8,7 @@ import {
   resolveActiveVariant,
 } from "../utils/productMedia";
 
-function ShowcaseCard({ product, idx, onQuickView }) {
+function ShowcaseCard({ product, onQuickView }) {
   const variants = product.variants || [];
   const colorOptions = getProductColorOptions(product);
   const [selectedColorId, setSelectedColorId] = useState(
@@ -42,26 +41,12 @@ function ShowcaseCard({ product, idx, onQuickView }) {
   const handleOpenQuickView = () => onQuickView(product, effectiveColorId);
 
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{
-        duration: 0.6,
-        delay: (idx % 3) * 0.08,
-        ease: [0.22, 1, 0.36, 1],
-      }}
-      className="showcase-card group"
-    >
+    <article className="showcase-card group">
       <div
         className="product-media"
-        style={{ aspectRatio: "4 / 4.2" }}
+        style={{ aspectRatio: "1 / 1.05" }}
         onClick={handleOpenQuickView}
       >
-        <span className="showcase-index-pill">
-          <span>{String(idx + 1).padStart(2, "0")}</span>
-          <span>· {product.product_type === "COMFORTER" ? "Bedding" : "Handbag"}</span>
-        </span>
         <img
           key={`${effectiveColorId || "default"}-${galleryImages[safeImgIdx]?.id || safeImgIdx}`}
           src={imageUrl}
@@ -102,7 +87,7 @@ function ShowcaseCard({ product, idx, onQuickView }) {
         <div className="product-card-header">
           <div style={{ minWidth: 0 }}>
             <span className="product-card-category">
-              {product.category?.name || "Atelier Edition"}
+              {product.category?.name || "Featured"}
             </span>
             <h3 onClick={handleOpenQuickView} className="product-card-title">
               {product.name}
@@ -124,7 +109,7 @@ function ShowcaseCard({ product, idx, onQuickView }) {
               alignItems: "center",
               justifyContent: "space-between",
               gap: "0.5rem",
-              marginTop: "0.75rem",
+              marginTop: "0.7rem",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
@@ -154,63 +139,38 @@ function ShowcaseCard({ product, idx, onQuickView }) {
           </div>
         )}
 
-        <div
-          style={{
-            marginTop: "auto",
-            paddingTop: "1rem",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-          }}
-        >
+        <div className="product-card-actions" style={{ marginTop: "auto", paddingTop: "0.9rem" }}>
           {primaryMarketplace ? (
-            <motion.a
-              whileTap={{ scale: 0.96 }}
+            <a
               href={primaryMarketplace.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-primary btn-sheen"
-              style={{
-                flex: 1,
-                padding: "0.68rem 0.9rem",
-                fontSize: "0.74rem",
-                textDecoration: "none",
-                justifyContent: "center",
-              }}
+              className="card-action-btn card-action-primary"
             >
               <ExternalLink size={14} />
               <span>Buy Now</span>
-            </motion.a>
+            </a>
           ) : (
-            <motion.button
-              whileTap={{ scale: 0.96 }}
+            <button
               type="button"
               onClick={handleOpenQuickView}
-              className="btn-primary btn-sheen"
-              style={{
-                flex: 1,
-                padding: "0.68rem 0.9rem",
-                fontSize: "0.74rem",
-                justifyContent: "center",
-              }}
+              className="card-action-btn card-action-primary"
             >
               <ExternalLink size={14} />
               <span>Buy Now</span>
-            </motion.button>
+            </button>
           )}
-          <motion.button
-            whileTap={{ scale: 0.94 }}
+          <button
             type="button"
             onClick={handleOpenQuickView}
-            className="btn-secondary"
+            className="card-action-btn card-action-ghost"
             aria-label={`View ${product.name}`}
-            style={{ padding: "0.68rem 0.85rem", fontSize: "0.74rem" }}
           >
             <ArrowRight size={15} />
-          </motion.button>
+          </button>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }
 
@@ -226,66 +186,39 @@ export default function ShowcaseSection({
   const items = featured.length > 0 ? featured : products.slice(0, 3);
   if (items.length === 0) return null;
 
-  const heading = showcaseSettings?.showcase_heading || "Atelier Showcase";
+  const heading = showcaseSettings?.showcase_heading || "Featured Products";
   const subheading =
     showcaseSettings?.showcase_subheading ||
-    "Signature seasonal pieces curated directly by the house.";
+    "Popular handbags and comforters available right now.";
 
   return (
-    <section id="showcase" className="showcase-section" aria-label="Featured Showcase">
+    <section id="showcase" className="showcase-section" aria-label="Featured Products">
       <div className="section-container">
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+        <div
           style={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "flex-end",
             flexWrap: "wrap",
-            gap: "1rem",
-            marginBottom: "1.65rem",
+            gap: "0.75rem",
+            marginBottom: "1.35rem",
           }}
         >
           <div>
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.45rem",
-                fontSize: "0.72rem",
-                letterSpacing: "0.2em",
-                textTransform: "uppercase",
-                color: "var(--accent-cognac)",
-                fontWeight: 600,
-              }}
-            >
-              <Sparkles size={13} />
-              <span>Spotlight Selection</span>
-            </span>
-            <h2
-              style={{
-                fontSize: "clamp(1.8rem, 3.4vw, 2.75rem)",
-                fontWeight: 400,
-                marginTop: "0.25rem",
-              }}
-            >
+            <h2 style={{ fontSize: "clamp(1.4rem, 2.6vw, 1.95rem)", fontWeight: 700 }}>
               {heading}
             </h2>
+            <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", marginTop: "0.2rem" }}>
+              {subheading}
+            </p>
           </div>
-
-          <p style={{ color: "var(--text-secondary)", maxWidth: "42ch", fontSize: "0.9rem" }}>
-            {subheading}
-          </p>
-        </motion.div>
+        </div>
 
         <div className="showcase-grid">
-          {items.map((product, idx) => (
+          {items.map((product) => (
             <ShowcaseCard
               key={product.id}
               product={product}
-              idx={idx}
               onQuickView={onQuickView}
             />
           ))}

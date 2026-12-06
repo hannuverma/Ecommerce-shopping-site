@@ -298,7 +298,7 @@ export default function App() {
             <div className="admin-gate-wrapper">
               <div className="admin-gate-card" style={{ textAlign: "center" }}>
                 <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)" }}>
-                  Loading Zylnora Owner Studio...
+                  Loading Store Admin...
                 </p>
               </div>
             </div>
@@ -394,15 +394,15 @@ export default function App() {
         </div>
       )}
 
-      {/* Floating Luxury Toast (shared across Storefront & /admin) */}
+      {/* Notification Toast (shared across Storefront & /admin) */}
       <AnimatePresence>
         {toast && (
           <motion.div
             key={toast}
-            initial={{ opacity: 0, y: 24, scale: 0.92, x: "-50%" }}
-            animate={{ opacity: 1, y: 0, scale: 1, x: "-50%" }}
-            exit={{ opacity: 0, y: 16, scale: 0.92, x: "-50%" }}
-            transition={{ type: "spring", stiffness: 380, damping: 28 }}
+            initial={{ opacity: 0, y: 16, x: "-50%" }}
+            animate={{ opacity: 1, y: 0, x: "-50%" }}
+            exit={{ opacity: 0, y: 12, x: "-50%" }}
+            transition={{ duration: 0.2 }}
             style={{
               position: "fixed",
               bottom: "max(1.25rem, env(safe-area-inset-bottom))",
@@ -410,19 +410,19 @@ export default function App() {
               zIndex: 90,
               maxWidth: "calc(100vw - 2rem)",
               overflow: "hidden",
-              backgroundColor: "#1b1917",
-              color: "#faf7f2",
-              padding: "0.75rem 1.25rem",
-              borderRadius: "999px",
+              backgroundColor: "#111827",
+              color: "#ffffff",
+              padding: "0.68rem 1.15rem",
+              borderRadius: "10px",
               fontSize: "0.82rem",
               fontWeight: 500,
               display: "inline-flex",
               alignItems: "center",
-              gap: "0.55rem",
-              boxShadow: "0 16px 36px rgba(0,0,0,0.24)",
+              gap: "0.5rem",
+              boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
             }}
           >
-            <Check size={15} color="var(--accent-brass)" style={{ flexShrink: 0 }} />
+            <Check size={15} style={{ flexShrink: 0 }} />
             <span
               style={{
                 overflow: "hidden",
@@ -432,21 +432,6 @@ export default function App() {
             >
               {toast}
             </span>
-            <motion.span
-              initial={{ scaleX: 1 }}
-              animate={{ scaleX: 0 }}
-              transition={{ duration: 2.6, ease: "linear" }}
-              style={{
-                position: "absolute",
-                left: "14px",
-                right: "14px",
-                bottom: "2px",
-                height: "2px",
-                backgroundColor: "var(--accent-brass)",
-                opacity: 0.7,
-                transformOrigin: "left",
-              }}
-            />
           </motion.div>
         )}
       </AnimatePresence>

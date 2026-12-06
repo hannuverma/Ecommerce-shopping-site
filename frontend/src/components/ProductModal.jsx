@@ -229,23 +229,23 @@ function ProductModalDialog({ product, initialColorId, onClose }) {
         <div className="detail-modal-content">
           <span
             style={{
-              fontSize: "0.7rem",
-              letterSpacing: "0.2em",
+              fontSize: "0.74rem",
+              letterSpacing: "0.06em",
               textTransform: "uppercase",
-              color: "var(--accent-cognac)",
+              color: "var(--text-muted)",
               fontWeight: 600,
             }}
           >
-            {product.product_type === "COMFORTER" ? "Bedding Sanctuary" : "Leathergoods"} ·{" "}
-            {product.category?.name || "Atelier"}
+            {product.product_type === "COMFORTER" ? "Comforters" : "Handbags"} ·{" "}
+            {product.category?.name || "Collection"}
           </span>
 
           <h2
             style={{
-              fontSize: "clamp(1.6rem, 2.6vw, 2.35rem)",
-              fontWeight: 400,
-              marginTop: "0.35rem",
-              lineHeight: 1.15,
+              fontSize: "clamp(1.35rem, 2.2vw, 1.85rem)",
+              fontWeight: 700,
+              marginTop: "0.3rem",
+              lineHeight: 1.2,
             }}
           >
             {product.name}
@@ -260,9 +260,9 @@ function ProductModalDialog({ product, initialColorId, onClose }) {
               transition={{ duration: 0.2 }}
               className="tabular-nums"
               style={{
-                fontSize: "1.4rem",
-                fontWeight: 500,
-                marginTop: "0.65rem",
+                fontSize: "1.3rem",
+                fontWeight: 700,
+                marginTop: "0.55rem",
                 color: "var(--text-primary)",
               }}
             >
@@ -435,10 +435,10 @@ function ProductModalDialog({ product, initialColorId, onClose }) {
           {/* Trust Perks */}
           <div className="trust-perks-row">
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
-              <Truck size={15} /> Verified partner checkout
+              <Truck size={15} /> Direct marketplace checkout
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
-              <ShieldCheck size={15} /> Official Zylnora authentic listing
+              <ShieldCheck size={15} /> Verified product listing
             </span>
           </div>
 
@@ -449,8 +449,8 @@ function ProductModalDialog({ product, initialColorId, onClose }) {
                 id: "specs",
                 title:
                   product.product_type === "COMFORTER"
-                    ? "Fill & Construction Specs"
-                    : "Dimensions & Hardware",
+                    ? "Material & Specifications"
+                    : "Dimensions & Details",
                 content:
                   product.product_type === "COMFORTER"
                     ? [
@@ -471,9 +471,9 @@ function ProductModalDialog({ product, initialColorId, onClose }) {
               },
               {
                 id: "care",
-                title: "Atelier Care Instructions",
+                title: "Care Instructions",
                 content:
-                  product.care_instructions || "Handle with care using gentle natural cleaners.",
+                  product.care_instructions || "Clean gently according to material guidelines.",
               },
             ].map((acc) => {
               const isOpen = openAccordion === acc.id;
@@ -518,7 +518,7 @@ function ProductModalDialog({ product, initialColorId, onClose }) {
                             lineHeight: 1.6,
                           }}
                         >
-                          {acc.content || "Details crafted to studio standards."}
+                          {acc.content || "Standard product specifications."}
                         </p>
                       </motion.div>
                     )}

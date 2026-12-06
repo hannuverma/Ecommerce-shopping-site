@@ -1,9 +1,8 @@
-import { motion, AnimatePresence } from "framer-motion";
-import { Search, SlidersHorizontal, X, Sparkles, RefreshCw, AlertCircle } from "lucide-react";
+import { Search, SlidersHorizontal, X, RefreshCw, AlertCircle, Package } from "lucide-react";
 import ProductCard from "./ProductCard";
 
 const TYPE_TABS = [
-  { id: "ALL", label: "All Pieces" },
+  { id: "ALL", label: "All" },
   { id: "HANDBAG", label: "Handbags" },
   { id: "COMFORTER", label: "Comforters" },
 ];
@@ -44,73 +43,20 @@ export default function CatalogSection({
   };
 
   return (
-    <section id="catalog" style={{ paddingBlock: "clamp(2.25rem, 6vw, 5rem)" }}>
+    <section id="catalog" style={{ paddingBlock: "clamp(1.75rem, 4.5vw, 3.5rem)" }}>
       <div className="section-container">
-        {/* Header & Sliding Type Switcher */}
+        {/* Header & Type Switcher */}
         <div className="catalog-header">
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                fontSize: "0.72rem",
-                letterSpacing: "0.2em",
-                textTransform: "uppercase",
-                color: "var(--accent-cognac)",
-                fontWeight: 600,
-                flexWrap: "wrap",
-              }}
-            >
-              <span>The Atelier Archive</span>
-              <span
-                style={{
-                  padding: "0.15rem 0.55rem",
-                  borderRadius: "999px",
-                  backgroundColor: apiError
-                    ? "rgba(181, 75, 75, 0.12)"
-                    : "rgba(94, 107, 92, 0.14)",
-                  color: apiError ? "#b54b4b" : "var(--accent-sage)",
-                  fontSize: "0.62rem",
-                  letterSpacing: "0.12em",
-                }}
-              >
-                {apiError ? "● API Unreachable" : loading ? "● Syncing API" : "● Live Store API"}
+          <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem", flexWrap: "wrap" }}>
+            <h2 style={{ fontSize: "clamp(1.5rem, 3vw, 2.1rem)", fontWeight: 700 }}>
+              All Products
+            </h2>
+            {!loading && !apiError && (
+              <span style={{ fontSize: "0.86rem", color: "var(--text-muted)" }}>
+                ({products.length} {products.length === 1 ? "item" : "items"})
               </span>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "baseline",
-                gap: "0.85rem",
-                flexWrap: "wrap",
-                marginTop: "0.3rem",
-              }}
-            >
-              <h2 style={{ fontSize: "clamp(1.95rem, 4vw, 3.1rem)", fontWeight: 400 }}>
-                Seasonal Editions
-              </h2>
-              {!loading && !apiError && (
-                <AnimatePresence mode="wait">
-                  <motion.span
-                    key={products.length}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.22 }}
-                    style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}
-                  >
-                    {products.length} {products.length === 1 ? "piece" : "pieces"}
-                  </motion.span>
-                </AnimatePresence>
-              )}
-            </div>
-          </motion.div>
+            )}
+          </div>
 
           <div className="type-tabs" role="tablist" aria-label="Product Type Filter">
             {TYPE_TABS.map((tab) => {
@@ -124,13 +70,7 @@ export default function CatalogSection({
                   onClick={() => onSelectType(tab.id)}
                   className={`type-tab-btn ${active ? "active" : ""}`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="catalogTypePill"
-                      className="type-tab-pill"
-                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                    />
-                  )}
+                  {active && <span className="type-tab-pill" />}
                   {tab.label}
                 </button>
               );
@@ -139,13 +79,7 @@ export default function CatalogSection({
         </div>
 
         {/* Search & Filter Toolbar */}
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="filter-toolbar"
-        >
+        <div className="filter-toolbar">
           <div className="search-input-wrap">
             <Search
               size={16}
@@ -163,12 +97,11 @@ export default function CatalogSection({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search leather, down, totes..."
+              placeholder="Search handbags, comforters..."
               className="search-input"
             />
             {searchQuery && (
-              <motion.button
-                whileTap={{ scale: 0.85 }}
+              <button
                 type="button"
                 onClick={() => onSearchChange("")}
                 aria-label="Clear search"
@@ -181,7 +114,7 @@ export default function CatalogSection({
                 }}
               >
                 <X size={14} />
-              </motion.button>
+              </button>
             )}
           </div>
 
@@ -241,36 +174,23 @@ export default function CatalogSection({
             </select>
 
             {hasFilters && (
-              <motion.button
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                whileTap={{ scale: 0.92 }}
+              <button
                 type="button"
                 onClick={clearAllFilters}
                 className="select-pill"
-                style={{
-                  color: "var(--accent-cognac)",
-                  borderColor: "rgba(166, 109, 79, 0.3)",
-                  fontWeight: 600,
-                }}
+                style={{ fontWeight: 600 }}
               >
                 Reset
-              </motion.button>
+              </button>
             )}
           </div>
-        </motion.div>
+        </div>
 
-        {/* Loading Shimmer Skeleton Cards */}
+        {/* Loading Skeleton Cards */}
         {loading ? (
           <div className="product-grid">
             {[0, 1, 2, 3, 4, 5].map((skeleton) => (
-              <motion.div
-                key={skeleton}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: skeleton * 0.05 }}
-                className="product-card"
-              >
+              <div key={skeleton} className="product-card">
                 <div className="product-media skeleton-shimmer" />
                 <div className="product-card-body">
                   <div
@@ -285,32 +205,17 @@ export default function CatalogSection({
                     className="skeleton-shimmer"
                     style={{ height: "12px", width: "65%", borderRadius: "6px" }}
                   />
-                  <div
-                    className="product-card-footer"
-                    style={{ paddingTop: "1rem", justifyContent: "flex-start", gap: "0.5rem" }}
-                  >
-                    <span
-                      className="skeleton-shimmer"
-                      style={{ width: "16px", height: "16px", borderRadius: "50%" }}
-                    />
-                    <span
-                      className="skeleton-shimmer"
-                      style={{ width: "16px", height: "16px", borderRadius: "50%" }}
-                    />
-                  </div>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         ) : apiError && products.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
+          <div
             style={{
               textAlign: "center",
-              padding: "clamp(2.5rem, 6vw, 4.5rem) 1.5rem",
+              padding: "clamp(2rem, 5vw, 3.5rem) 1.5rem",
               backgroundColor: "var(--bg-elevated)",
-              borderRadius: "20px",
+              borderRadius: "12px",
               border: "1px dashed rgba(181, 75, 75, 0.35)",
             }}
           >
@@ -318,82 +223,63 @@ export default function CatalogSection({
               size={28}
               style={{ marginInline: "auto", color: "#b54b4b", marginBottom: "0.85rem" }}
             />
-            <h3 style={{ fontSize: "clamp(1.45rem, 3vw, 1.75rem)", fontWeight: 400 }}>
-              Unable to reach Store API
+            <h3 style={{ fontSize: "1.35rem", fontWeight: 600 }}>
+              Unable to load products
             </h3>
-            <p style={{ color: "var(--text-secondary)", marginTop: "0.4rem", marginBottom: "1.4rem", fontSize: "0.9rem" }}>
-              {apiError} Ensure your Django backend server is running.
+            <p style={{ color: "var(--text-secondary)", marginTop: "0.4rem", marginBottom: "1.2rem", fontSize: "0.9rem" }}>
+              {apiError}
             </p>
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              type="button"
-              onClick={onRetry}
-              className="btn-primary btn-sheen"
-            >
+            <button type="button" onClick={onRetry} className="btn-primary">
               <RefreshCw size={15} />
-              <span>Retry Connection</span>
-            </motion.button>
-          </motion.div>
+              <span>Retry</span>
+            </button>
+          </div>
         ) : products.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
+          <div
             style={{
               textAlign: "center",
-              padding: "clamp(2.5rem, 6vw, 4.5rem) 1.5rem",
+              padding: "clamp(2rem, 5vw, 3.5rem) 1.5rem",
               backgroundColor: "var(--bg-elevated)",
-              borderRadius: "20px",
+              borderRadius: "12px",
               border: "1px dashed var(--border-strong)",
             }}
           >
-            <Sparkles
+            <Package
               size={28}
-              style={{ marginInline: "auto", color: "var(--accent-cognac)", marginBottom: "0.85rem" }}
+              style={{ marginInline: "auto", color: "var(--text-muted)", marginBottom: "0.85rem" }}
             />
-            <h3 style={{ fontSize: "clamp(1.45rem, 3vw, 1.75rem)", fontWeight: 400 }}>
-              {hasFilters ? "No matching atelier pieces" : "Archive catalog is currently empty"}
+            <h3 style={{ fontSize: "1.35rem", fontWeight: 600 }}>
+              {hasFilters ? "No matching products found" : "No products available yet"}
             </h3>
-            <p style={{ color: "var(--text-secondary)", marginTop: "0.4rem", marginBottom: "1.4rem", fontSize: "0.9rem" }}>
+            <p style={{ color: "var(--text-secondary)", marginTop: "0.4rem", marginBottom: "1.2rem", fontSize: "0.9rem" }}>
               {hasFilters
-                ? "Try clearing your search query or viewing all handbags and comforters."
-                : "Seed or add products in your Django backend store catalog to populate this view."}
+                ? "Try clearing your search or filters to see all items."
+                : "Products added in Store Admin will appear here."}
             </p>
             {hasFilters ? (
-              <motion.button
-                whileTap={{ scale: 0.96 }}
-                type="button"
-                onClick={clearAllFilters}
-                className="btn-primary btn-sheen"
-              >
-                View Complete Collection
-              </motion.button>
+              <button type="button" onClick={clearAllFilters} className="btn-primary">
+                Clear Filters
+              </button>
             ) : (
-              <motion.button
-                whileTap={{ scale: 0.96 }}
-                type="button"
-                onClick={onRetry}
-                className="btn-primary btn-sheen"
-              >
+              <button type="button" onClick={onRetry} className="btn-primary">
                 <RefreshCw size={15} />
-                <span>Refresh Catalog</span>
-              </motion.button>
+                <span>Refresh</span>
+              </button>
             )}
-          </motion.div>
+          </div>
         ) : (
-          <motion.div layout className="product-grid">
-            <AnimatePresence mode="popLayout">
-              {products.map((product, index) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  index={index}
-                  isWishlisted={wishlist.includes(product.id)}
-                  onToggleWishlist={onToggleWishlist}
-                  onQuickView={onQuickView}
-                />
-              ))}
-            </AnimatePresence>
-          </motion.div>
+          <div className="product-grid">
+            {products.map((product, index) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                index={index}
+                isWishlisted={wishlist.includes(product.id)}
+                onToggleWishlist={onToggleWishlist}
+                onQuickView={onQuickView}
+              />
+            ))}
+          </div>
         )}
       </div>
     </section>
