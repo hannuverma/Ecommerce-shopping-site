@@ -42,7 +42,8 @@ class SizeSerializer(serializers.ModelSerializer):
 
 
 class ProductImageSerializer(serializers.ModelSerializer):
-    color_name = serializers.CharField(source="color.name", read_only=True)
+    color_name = serializers.CharField(source="color.name", read_only=True, allow_null=True)
+    color_hex = serializers.CharField(source="color.hex_code", read_only=True, allow_null=True)
     external_url = serializers.CharField(required=False, allow_blank=True, write_only=True)
 
     class Meta:
@@ -52,6 +53,7 @@ class ProductImageSerializer(serializers.ModelSerializer):
             "product",
             "color",
             "color_name",
+            "color_hex",
             "image_url",
             "external_url",
             "alt_text",

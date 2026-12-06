@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Heart, Eye, ExternalLink } from "lucide-react";
-import { resolveImageUrl } from "../api/client";
+import { Heart, Eye, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 import { getPrimaryMarketplace } from "../utils/marketplaces";
 import { formatRupees } from "../utils/currency";
+import { getOrderedProductImages } from "../utils/productMedia";
 
 export default function ProductCard({
   product,
@@ -14,16 +14,22 @@ export default function ProductCard({
 }) {
   const variants = product.variants || [];
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
 
   const activeVariant = variants[selectedVariantIdx] || null;
   const displayPrice = activeVariant?.effective_price || product.base_price || "0.00";
   const primaryMarketplace = getPrimaryMarketplace(product);
-  const imageUrl =
-    resolveImageUrl(product.primary_image) ||
-    resolveImageUrl(product.images?.[0]?.image_url) ||
-    (product.product_type === "COMFORTER"
-      ? "/images/comforter-ivory-down.jpg"
-      : "/images/bag-tote-cognac.jpg");
+  const galleryImages = getOrderedProductImages(product, activeVariant);
+  const safeImgIdx = Math.min(activeImgIdx, Math.max(galleryImages.length - 1, 0));
+  const imageUrl = galleryImages[safeImgIdx]?.url;
+
+  const handleStepImage = (e, delta) => {
+    e.stopPropagation();
+    if (galleryImages.length <= 1) return;
+    setActiveImgIdx(
+      (prev) => (prev + delta + galleryImages.length) % galleryImages.length
+    );
+  };
 
   // Deduplicate colors for swatches
   const uniqueColors = [];
@@ -92,6 +98,35 @@ export default function ProductCard({
             color={isWishlisted ? "var(--accent-cognac)" : "var(--text-primary)"}
           />
         </motion.button>
+
+        {galleryImages.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={(e) => handleStepImage(e, -1)}
+              aria-label="Previous photo"
+              className="card-gallery-nav card-gallery-prev"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => handleStepImage(e, 1)}
+              aria-label="Next photo"
+              className="card-gallery-nav card-gallery-next"
+            >
+              <ChevronRight size={14} />
+            </button>
+            <div className="card-gallery-dots" aria-hidden="true">
+              {galleryImages.slice(0, 6).map((img, idx) => (
+                <span
+                  key={img.id || idx}
+                  className={`card-gallery-dot ${idx === safeImgIdx ? "active" : ""}`}
+                />
+              ))}
+            </div>
+          </>
+        )}
 
         {/* Floating Quick Actions */}
         <div className="product-quick-bar">
@@ -190,7 +225,10 @@ export default function ProductCard({
                   title={col.name}
                   aria-label={`Select color ${col.name}`}
                   whileTap={{ scale: 0.85 }}
-                  onClick={() => setSelectedVariantIdx(col.idx)}
+                  onClick={() => {
+                    setSelectedVariantIdx(col.idx);
+                    setActiveImgIdx(0);
+                  }}
                   className="swatch-btn"
                 >
                   {isSelected && (

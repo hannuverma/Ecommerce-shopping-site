@@ -488,3 +488,99 @@ class StoreAdminAPITests(APITestCase):
             del_res = self.client.delete(f"/store/products/{pid}/")
             self.assertEqual(del_res.status_code, 204)
             mock_flush.assert_called_once()
+
+    def test_color_linked_product_images_create_and_reassign(self):
+        self.client.force_authenticate(user=self.owner)
+
+        # Create a new swatch color cleanly via POST /store/colors/
+        color_res = self.client.post(
+            "/store/colors/",
+            {"name": "Terracotta Rust", "hex_code": "#b55239"},
+            format="json",
+        )
+        self.assertEqual(color_res.status_code, 201)
+        new_color_id = str(color_res.data["id"])
+
+        p_res = self.client.post(
+            "/store/products/",
+            {
+                "name": "Dual Swatch Tote",
+                "product_type": "HANDBAG",
+                "category": str(self.category.id),
+                "base_price": "1999.00",
+            },
+            format="json",
+        )
+        self.assertEqual(p_res.status_code, 201)
+        pid = p_res.data["id"]
+
+        img1_res = self.client.post(
+            "/store/images/",
+            {
+                "product": pid,
+                "color": str(self.color.id),
+                "external_url": "https://example.com/tote-default.jpg",
+                "alt_text": "Default Color",
+                "is_primary": True,
+            },
+            format="json",
+        )
+        self.assertEqual(img1_res.status_code, 201)
+        self.assertEqual(str(img1_res.data["color"]), str(self.color.id))
+        self.assertEqual(img1_res.data["color_name"], self.color.name)
+        self.assertEqual(img1_res.data["color_hex"], self.color.hex_code)
+
+        img2_res = self.client.post(
+            "/store/images/",
+            {
+                "product": pid,
+                "color": new_color_id,
+                "external_url": "https://example.com/tote-terracotta.jpg",
+                "alt_text": "Terracotta View",
+                "is_primary": False,
+            },
+            format="json",
+        )
+        self.assertEqual(img2_res.status_code, 201)
+        self.assertEqual(str(img2_res.data["color"]), new_color_id)
+        self.assertEqual(img2_res.data["color_name"], "Terracotta Rust")
+        self.assertEqual(img2_res.data["color_hex"], "#b55239")
+
+        img2_id = img2_res.data["id"]
+
+        # Re-assign image color -> another color -> unlinked (None) -> back
+        patch_a = self.client.patch(
+            f"/store/images/{img2_id}/",
+            {"color": str(self.color.id)},
+            format="json",
+        )
+        self.assertEqual(patch_a.status_code, 200)
+        self.assertEqual(str(patch_a.data["color"]), str(self.color.id))
+        self.assertEqual(patch_a.data["color_name"], self.color.name)
+        self.assertEqual(patch_a.data["color_hex"], self.color.hex_code)
+
+        patch_clear = self.client.patch(
+            f"/store/images/{img2_id}/",
+            {"color": None},
+            format="json",
+        )
+        self.assertEqual(patch_clear.status_code, 200)
+        self.assertIsNone(patch_clear.data["color"])
+        self.assertIsNone(patch_clear.data["color_name"])
+        self.assertIsNone(patch_clear.data["color_hex"])
+
+        patch_b = self.client.patch(
+            f"/store/images/{img2_id}/",
+            {"color": new_color_id},
+            format="json",
+        )
+        self.assertEqual(patch_b.status_code, 200)
+
+        detail_res = self.client.get(f"/store/products/{pid}/")
+        self.assertEqual(detail_res.status_code, 200)
+        images = detail_res.data["images"]
+        self.assertEqual(len(images), 2)
+        by_id = {str(item["id"]): item for item in images}
+        self.assertEqual(by_id[str(img1_res.data["id"])]["color_name"], self.color.name)
+        self.assertEqual(by_id[str(img2_id)]["color_name"], "Terracotta Rust")
+        self.assertEqual(by_id[str(img2_id)]["color_hex"], "#b55239")

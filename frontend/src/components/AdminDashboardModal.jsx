@@ -57,6 +57,7 @@ function ProductEditor({
   onSaved,
   onCancel,
   onCategoryCreated,
+  onColorCreated,
   onNotify,
 }) {
   const isNew = !product?.id;
@@ -90,9 +91,12 @@ function ProductEditor({
     myntra_url: product?.myntra_url || "",
   });
 
-  // Quick inline category creation
+  // Quick inline category & color creation
   const [showNewCat, setShowNewCat] = useState(false);
   const [newCatName, setNewCatName] = useState("");
+  const [showNewColor, setShowNewColor] = useState(false);
+  const [newColorName, setNewColorName] = useState("");
+  const [newColorHex, setNewColorHex] = useState("#A66D4F");
 
   // Variant creation
   const [varColorId, setVarColorId] = useState(colors[0]?.id || "");
@@ -105,6 +109,7 @@ function ProductEditor({
   const [externalImageUrl, setExternalImageUrl] = useState("");
   const [imageAlt, setImageAlt] = useState("");
   const [imagePrimary, setImagePrimary] = useState(true);
+  const [imageColorId, setImageColorId] = useState("");
 
   const [saving, setSaving] = useState(false);
   const [subBusy, setSubBusy] = useState(false);
@@ -122,6 +127,28 @@ function ProductEditor({
       onNotify(`Category "${created.name}" created`);
     } catch (err) {
       setError(err.message || "Failed to create category");
+    } finally {
+      setSubBusy(false);
+    }
+  };
+
+  const handleCreateQuickColor = async () => {
+    if (!newColorName.trim()) return;
+    setSubBusy(true);
+    setError("");
+    try {
+      const created = await storeApi.createColor({
+        name: newColorName.trim(),
+        hex_code: newColorHex || "#A66D4F",
+      });
+      setVarColorId(created.id);
+      setImageColorId(created.id);
+      setNewColorName("");
+      setShowNewColor(false);
+      onColorCreated?.(created);
+      onNotify(`Color "${created.name}" created`);
+    } catch (err) {
+      setError(err.message || "Failed to create color");
     } finally {
       setSubBusy(false);
     }
@@ -201,6 +228,9 @@ function ProductEditor({
       fd.append("image_url", file);
       fd.append("alt_text", imageAlt.trim() || product.name);
       fd.append("is_primary", String(imagePrimary));
+      if (imageColorId) {
+        fd.append("color", imageColorId);
+      }
       const createdImg = await storeApi.uploadProductImage(fd);
       setImageAlt("");
       e.target.value = "";
@@ -223,6 +253,7 @@ function ProductEditor({
         external_url: externalImageUrl.trim(),
         alt_text: imageAlt.trim() || product.name,
         is_primary: imagePrimary,
+        color: imageColorId || null,
       });
       setExternalImageUrl("");
       setImageAlt("");
@@ -232,6 +263,29 @@ function ProductEditor({
       setError(err.message || "Failed to add image URL.");
     } finally {
       setSubBusy(false);
+    }
+  };
+
+  const handleUpdateImageColor = async (imgId, nextColorId) => {
+    const prevProduct = product;
+    const colorObj = colors.find((c) => c.id === nextColorId) || null;
+    const nextImages = (product.images || []).map((img) =>
+      img.id === imgId
+        ? {
+            ...img,
+            color: nextColorId || null,
+            color_name: colorObj?.name || null,
+            color_hex: colorObj?.hex_code || null,
+          }
+        : img
+    );
+    onSaved({ ...product, images: nextImages });
+    try {
+      await storeApi.updateProductImage(imgId, { color: nextColorId || null });
+      onNotify(colorObj ? `Linked photo to ${colorObj.name}` : "Set photo for all colors");
+    } catch (err) {
+      onSaved(prevProduct);
+      setError(err.message || "Failed to assign photo color.");
     }
   };
 
@@ -683,73 +737,120 @@ function ProductEditor({
             </div>
 
             {images.length > 0 ? (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: "0.75rem" }}>
-                {images.map((img) => (
-                  <div
-                    key={img.id}
-                    style={{
-                      position: "relative",
-                      borderRadius: "12px",
-                      overflow: "hidden",
-                      border: img.is_primary
-                        ? "2px solid var(--accent-cognac)"
-                        : "1px solid var(--border-subtle)",
-                      aspectRatio: "1",
-                      backgroundColor: "var(--bg-card)",
-                    }}
-                  >
-                    <img
-                      src={resolveImageUrl(img.image_url) || "/images/bag-tote-cognac.jpg"}
-                      alt={img.alt_text || product.name}
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    />
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(128px, 1fr))", gap: "0.75rem" }}>
+                {images.map((img) => {
+                  const assignedColor = colors.find((c) => c.id === img.color);
+                  return (
                     <div
+                      key={img.id}
                       style={{
-                        position: "absolute",
-                        insetInline: "4px",
-                        bottom: "4px",
                         display: "flex",
-                        justifyContent: "space-between",
-                        gap: "4px",
+                        flexDirection: "column",
+                        borderRadius: "12px",
+                        overflow: "hidden",
+                        border: img.is_primary
+                          ? "2px solid var(--accent-cognac)"
+                          : "1px solid var(--border-subtle)",
+                        backgroundColor: "var(--bg-card)",
                       }}
                     >
-                      <button
-                        type="button"
-                        disabled={subBusy}
-                        onClick={() => handleSetPrimaryImage(img.id)}
-                        title="Set as primary cover"
+                      <div style={{ position: "relative", aspectRatio: "1" }}>
+                        <img
+                          src={resolveImageUrl(img.image_url) || "/images/bag-tote-cognac.jpg"}
+                          alt={img.alt_text || product.name}
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        />
+                        <div
+                          style={{
+                            position: "absolute",
+                            insetInline: "4px",
+                            bottom: "4px",
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: "4px",
+                          }}
+                        >
+                          <button
+                            type="button"
+                            disabled={subBusy}
+                            onClick={() => handleSetPrimaryImage(img.id)}
+                            title="Set as primary cover"
+                            style={{
+                              padding: "3px 7px",
+                              borderRadius: "999px",
+                              fontSize: "0.64rem",
+                              fontWeight: 600,
+                              backgroundColor: img.is_primary ? "var(--accent-cognac)" : "rgba(27,25,23,0.78)",
+                              color: "#fff",
+                            }}
+                          >
+                            {img.is_primary ? "★ Cover" : "Make Cover"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={subBusy}
+                            onClick={() => handleDeleteImage(img.id)}
+                            aria-label="Delete image"
+                            style={{
+                              width: "24px",
+                              height: "24px",
+                              borderRadius: "50%",
+                              backgroundColor: "rgba(181,75,75,0.9)",
+                              color: "#fff",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                      <div
                         style={{
-                          padding: "3px 7px",
-                          borderRadius: "999px",
-                          fontSize: "0.64rem",
-                          fontWeight: 600,
-                          backgroundColor: img.is_primary ? "var(--accent-cognac)" : "rgba(27,25,23,0.78)",
-                          color: "#fff",
-                        }}
-                      >
-                        {img.is_primary ? "★ Cover" : "Make Cover"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={subBusy}
-                        onClick={() => handleDeleteImage(img.id)}
-                        aria-label="Delete image"
-                        style={{
-                          width: "24px",
-                          height: "24px",
-                          borderRadius: "50%",
-                          backgroundColor: "rgba(181,75,75,0.9)",
-                          color: "#fff",
+                          padding: "0.35rem 0.45rem",
+                          backgroundColor: "var(--bg-primary)",
+                          borderTop: "1px solid var(--border-subtle)",
                           display: "flex",
                           alignItems: "center",
-                          justifyContent: "center",
+                          gap: "0.35rem",
                         }}
                       >
-                        <Trash2 size={12} />
-                      </button>
+                        <span
+                          style={{
+                            width: "10px",
+                            height: "10px",
+                            borderRadius: "50%",
+                            flexShrink: 0,
+                            backgroundColor: assignedColor?.hex_code || img.color_hex || "transparent",
+                            border: "1px solid var(--border-strong)",
+                          }}
+                        />
+                        <select
+                          aria-label="Assign photo color"
+                          value={img.color || ""}
+                          onChange={(e) => handleUpdateImageColor(img.id, e.target.value)}
+                          style={{
+                            width: "100%",
+                            fontSize: "0.7rem",
+                            background: "transparent",
+                            border: "none",
+                            color: "var(--text-primary)",
+                            outline: "none",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <option value="">All Colors</option>
+                          {colors.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <p style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
@@ -758,13 +859,33 @@ function ProductEditor({
             )}
 
             <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "0.85rem", display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-              <input
-                type="text"
-                value={imageAlt}
-                onChange={(e) => setImageAlt(e.target.value)}
-                placeholder="Optional image alt text"
-                className="admin-input"
-              />
+              <div className="admin-form-grid">
+                <div>
+                  <label className="admin-label">Link Photo to Color</label>
+                  <select
+                    value={imageColorId}
+                    onChange={(e) => setImageColorId(e.target.value)}
+                    className="admin-select"
+                  >
+                    <option value="">All Colors / General Gallery</option>
+                    {colors.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="admin-label">Alt Text (Optional)</label>
+                  <input
+                    type="text"
+                    value={imageAlt}
+                    onChange={(e) => setImageAlt(e.target.value)}
+                    placeholder="e.g., Front angle in Emerald"
+                    className="admin-input"
+                  />
+                </div>
+              </div>
               <label style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: "0.8rem" }}>
                 <input
                   type="checkbox"
@@ -903,18 +1024,63 @@ function ProductEditor({
             >
               <div className="admin-form-grid">
                 <div>
-                  <label className="admin-label">Color</label>
-                  <select
-                    value={varColorId || colors[0]?.id || ""}
-                    onChange={(e) => setVarColorId(e.target.value)}
-                    className="admin-select"
-                  >
-                    {colors.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <label className="admin-label">Color</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewColor((p) => !p)}
+                      style={{ fontSize: "0.7rem", color: "var(--accent-cognac)", fontWeight: 600 }}
+                    >
+                      {showNewColor ? "Cancel" : "+ New Color"}
+                    </button>
+                  </div>
+                  {showNewColor ? (
+                    <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+                      <input
+                        type="color"
+                        value={newColorHex}
+                        onChange={(e) => setNewColorHex(e.target.value)}
+                        aria-label="Pick swatch hex color"
+                        style={{
+                          width: "36px",
+                          height: "36px",
+                          borderRadius: "8px",
+                          border: "1px solid var(--border-strong)",
+                          background: "none",
+                          cursor: "pointer",
+                          flexShrink: 0,
+                        }}
+                      />
+                      <input
+                        type="text"
+                        value={newColorName}
+                        onChange={(e) => setNewColorName(e.target.value)}
+                        placeholder="Color name"
+                        className="admin-input"
+                      />
+                      <button
+                        type="button"
+                        disabled={subBusy || !newColorName.trim()}
+                        onClick={handleCreateQuickColor}
+                        className="btn-primary"
+                        style={{ padding: "0.5rem 0.85rem", fontSize: "0.74rem", flexShrink: 0 }}
+                      >
+                        Add
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={varColorId || colors[0]?.id || ""}
+                      onChange={(e) => setVarColorId(e.target.value)}
+                      className="admin-select"
+                    >
+                      {colors.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 <div>
@@ -1774,6 +1940,11 @@ function AdminDashboardContent({
                     pushStorefrontSlice({ categories: next });
                     return next;
                   });
+                }}
+                onColorCreated={(created) => {
+                  setColors((prev) =>
+                    [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
+                  );
                 }}
                 onNotify={onNotify}
               />

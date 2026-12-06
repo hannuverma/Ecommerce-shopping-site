@@ -1,24 +1,42 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ChevronDown, ShieldCheck, Truck, ExternalLink } from "lucide-react";
-import { resolveImageUrl } from "../api/client";
+import {
+  X,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+  Truck,
+  ExternalLink,
+} from "lucide-react";
 import { getPrimaryMarketplace } from "../utils/marketplaces";
 import { formatRupees } from "../utils/currency";
+import { getOrderedProductImages } from "../utils/productMedia";
 
 function ProductModalDialog({ product, onClose }) {
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [openAccordion, setOpenAccordion] = useState("specs");
 
   const variants = product.variants || [];
   const activeVariant = variants[selectedVariantIdx] || null;
   const price = activeVariant?.effective_price || product.base_price || "0.00";
   const primaryMarketplace = getPrimaryMarketplace(product);
-  const imageUrl =
-    resolveImageUrl(product.primary_image) ||
-    resolveImageUrl(product.images?.[0]?.image_url) ||
-    (product.product_type === "COMFORTER"
-      ? "/images/comforter-ivory-down.jpg"
-      : "/images/bag-tote-cognac.jpg");
+  const galleryImages = getOrderedProductImages(product, activeVariant);
+  const safeImgIdx = Math.min(activeImgIdx, Math.max(galleryImages.length - 1, 0));
+  const currentImage = galleryImages[safeImgIdx];
+
+  const handleSelectVariant = (idx) => {
+    setSelectedVariantIdx(idx);
+    setActiveImgIdx(0);
+  };
+
+  const handleCycleImage = (delta) => {
+    if (galleryImages.length <= 1) return;
+    setActiveImgIdx(
+      (prev) => (prev + delta + galleryImages.length) % galleryImages.length
+    );
+  };
 
   return (
     <motion.div
@@ -67,9 +85,73 @@ function ProductModalDialog({ product, onClose }) {
           <X size={18} />
         </motion.button>
 
-        {/* Left / Top Visual Column */}
+        {/* Left / Top Visual Gallery Column */}
         <div className="detail-modal-visual">
-          <img src={imageUrl} alt={product.name} />
+          <div className="detail-modal-stage">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.img
+                key={currentImage?.id || currentImage?.url}
+                src={currentImage?.url}
+                alt={currentImage?.alt || product.name}
+                initial={{ opacity: 0.35 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0.35 }}
+                transition={{ duration: 0.22 }}
+              />
+            </AnimatePresence>
+
+            {galleryImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleCycleImage(-1)}
+                  aria-label="Previous photo"
+                  className="detail-modal-nav-btn detail-modal-nav-prev"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCycleImage(1)}
+                  aria-label="Next photo"
+                  className="detail-modal-nav-btn detail-modal-nav-next"
+                >
+                  <ChevronRight size={18} />
+                </button>
+                <span className="detail-modal-counter tabular-nums">
+                  {safeImgIdx + 1} / {galleryImages.length}
+                </span>
+              </>
+            )}
+          </div>
+
+          {galleryImages.length > 1 && (
+            <div className="detail-modal-thumbs" role="tablist" aria-label="Product photos">
+              {galleryImages.map((img, idx) => {
+                const isActive = idx === safeImgIdx;
+                return (
+                  <button
+                    key={img.id || idx}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveImgIdx(idx)}
+                    className={`detail-modal-thumb ${isActive ? "active" : ""}`}
+                    title={img.colorName ? `${img.colorName}` : img.alt}
+                  >
+                    <img src={img.url} alt={img.alt || product.name} />
+                    {img.colorHex && (
+                      <span
+                        className="detail-modal-thumb-dot"
+                        style={{ backgroundColor: img.colorHex }}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Right / Bottom Info & Variant Controls */}
@@ -167,7 +249,7 @@ function ProductModalDialog({ product, onClose }) {
                       key={v.id}
                       whileTap={{ scale: 0.95 }}
                       type="button"
-                      onClick={() => setSelectedVariantIdx(idx)}
+                      onClick={() => handleSelectVariant(idx)}
                       style={{
                         display: "inline-flex",
                         alignItems: "center",

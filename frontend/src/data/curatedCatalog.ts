@@ -13,6 +13,7 @@ export interface CuratedProductImage {
   product?: string;
   color?: string | null;
   color_name?: string | null;
+  color_hex?: string | null;
   image_url: string | null;
   alt_text: string;
   is_primary: boolean;
