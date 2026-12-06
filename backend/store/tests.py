@@ -747,3 +747,36 @@ class StoreAdminAPITests(APITestCase):
         )
         self.assertEqual(res.status_code, 400)
         self.assertFalse(Color.objects.filter(name="Must Rollback Color").exists())
+
+    def test_long_product_and_category_names_truncate_slug_within_50_chars(self):
+        self.client.force_authenticate(user=self.owner)
+        long_category = "Artisan Handcrafted Quilted Velvet And Full Grain Leather Handbags Collection"
+        long_name = (
+            "Zylnora Signature Structured Pebbled Italian Leather Tote Bag with "
+            "Detachable Crossbody Strap and Brushed Brass Hardware"
+        )
+
+        for idx in range(2):
+            res = self.client.post(
+                "/store/products/publish/",
+                {
+                    "payload": json.dumps(
+                        {
+                            "draft_categories": [
+                                {"temp_id": "draft-long-cat", "name": f"{long_category} {idx}"}
+                            ],
+                            "product": {
+                                "name": long_name,
+                                "product_type": "HANDBAG",
+                                "category": "draft-long-cat",
+                                "base_price": "2999.00",
+                            },
+                        }
+                    )
+                },
+                format="multipart",
+            )
+            self.assertEqual(res.status_code, 201)
+            product_data = res.data["product"]
+            self.assertLessEqual(len(product_data["slug"]), 50)
+            self.assertLessEqual(len(product_data["category"]["slug"]), 50)

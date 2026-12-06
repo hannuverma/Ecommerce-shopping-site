@@ -11,6 +11,20 @@ class UUIDModel(models.Model):
         abstract = True
 
 
+def _build_unique_slug(model_cls, instance, raw_name, fallback_slug):
+    """Generate a unique slug strictly within the database column max_length."""
+    max_len = model_cls._meta.get_field("slug").max_length or 50
+    base_slug = (slugify(raw_name) or fallback_slug)[:max_len].strip("-") or fallback_slug[:max_len]
+    slug = base_slug
+    counter = 1
+    while model_cls.objects.filter(slug=slug).exclude(pk=instance.pk).exists():
+        suffix = f"-{counter}"
+        prefix = base_slug[: max(1, max_len - len(suffix))].rstrip("-") or fallback_slug[:1]
+        slug = f"{prefix}{suffix}"
+        counter += 1
+    return slug
+
+
 class Category(UUIDModel):
     name = models.CharField(max_length=200)
     slug = models.SlugField(unique=True, blank=True)
@@ -24,13 +38,7 @@ class Category(UUIDModel):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            base_slug = slugify(self.name)
-            slug = base_slug
-            counter = 1
-            while Category.objects.filter(slug=slug).exclude(pk=self.pk).exists():
-                slug = f"{base_slug}-{counter}"
-                counter += 1
-            self.slug = slug
+            self.slug = _build_unique_slug(Category, self, self.name, "category")
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -127,13 +135,7 @@ class Product(UUIDModel):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            base_slug = slugify(self.name) or "atelier-piece"
-            slug = base_slug
-            counter = 1
-            while Product.objects.filter(slug=slug).exclude(pk=self.pk).exists():
-                slug = f"{base_slug}-{counter}"
-                counter += 1
-            self.slug = slug
+            self.slug = _build_unique_slug(Product, self, self.name, "atelier-piece")
         super().save(*args, **kwargs)
 
     def __str__(self):
