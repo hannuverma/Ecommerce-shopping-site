@@ -1,3 +1,4 @@
+import json
 import tempfile
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
@@ -584,3 +585,165 @@ class StoreAdminAPITests(APITestCase):
         self.assertEqual(by_id[str(img1_res.data["id"])]["color_name"], self.color.name)
         self.assertEqual(by_id[str(img2_id)]["color_name"], "Terracotta Rust")
         self.assertEqual(by_id[str(img2_id)]["color_hex"], "#b55239")
+
+    def test_atomic_product_publish_create_and_update(self):
+        self.client.force_authenticate(user=self.shopper)
+        forbidden_res = self.client.post(
+            "/store/products/publish/",
+            {"payload": json.dumps({"product": {"name": "Blocked"}})},
+            format="multipart",
+        )
+        self.assertEqual(forbidden_res.status_code, 403)
+
+        self.client.force_authenticate(user=self.owner)
+        tiny_gif = (
+            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00!"
+            b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01"
+            b"\x00\x00\x02\x02D\x01\x00;"
+        )
+        upload = SimpleUploadedFile("sage-bag.gif", tiny_gif, content_type="image/gif")
+
+        create_payload = {
+            "draft_categories": [{"temp_id": "draft-cat-1", "name": "Draft Clutches"}],
+            "draft_colors": [
+                {"temp_id": "draft-color-1", "name": "Olive Sage", "hex_code": "#6e7f68"}
+            ],
+            "draft_sizes": [{"temp_id": "draft-size-1", "name": "Petit", "sort_order": 5}],
+            "product": {
+                "name": "Atomic Atelier Bag",
+                "product_type": "HANDBAG",
+                "category": "draft-cat-1",
+                "base_price": "1899.00",
+                "amazon_url": "https://www.amazon.in/dp/B0ATOMIC01",
+            },
+            "images": [
+                {
+                    "file_key": "image_file_0",
+                    "color_id": "draft-color-1",
+                    "alt_text": "Sage View",
+                    "is_primary": True,
+                    "sort_order": 0,
+                },
+                {
+                    "external_url": "/images/bag-tote-cognac.jpg",
+                    "color_id": str(self.color.id),
+                    "alt_text": "Cognac View",
+                    "is_primary": False,
+                    "sort_order": 1,
+                },
+            ],
+            "variants": [
+                {
+                    "color_id": "draft-color-1",
+                    "size_id": "draft-size-1",
+                    "sku": "",
+                    "stock": 8,
+                },
+                {
+                    "color_id": str(self.color.id),
+                    "size_id": str(self.size.id),
+                    "sku": "ZYL-ATOM-COG",
+                    "price_override": "2099.00",
+                    "stock": 3,
+                },
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with override_settings(STORAGES=LOCAL_MEDIA_STORAGES, MEDIA_ROOT=tmp_dir):
+                with patch("store.cache_utils._flush_store_cache_version") as mock_flush:
+                    create_res = self.client.post(
+                        "/store/products/publish/",
+                        {
+                            "payload": json.dumps(create_payload),
+                            "image_file_0": upload,
+                        },
+                        format="multipart",
+                    )
+                    self.assertEqual(create_res.status_code, 201)
+                    mock_flush.assert_called_once()
+
+        product_data = create_res.data["product"]
+        pid = product_data["id"]
+        self.assertEqual(product_data["name"], "Atomic Atelier Bag")
+        self.assertEqual(product_data["category"]["name"], "Draft Clutches")
+        self.assertEqual(len(product_data["images"]), 2)
+        self.assertEqual(len(product_data["variants"]), 2)
+
+        sage_img = next(i for i in product_data["images"] if i["color_name"] == "Olive Sage")
+        cog_img = next(i for i in product_data["images"] if i["color_name"] == self.color.name)
+        self.assertTrue(sage_img["is_primary"])
+        self.assertFalse(cog_img["is_primary"])
+        self.assertEqual(sage_img["color_hex"], "#6e7f68")
+
+        cog_var = next(v for v in product_data["variants"] if v["sku"] == "ZYL-ATOM-COG")
+        sage_var = next(v for v in product_data["variants"] if v["sku"] != "ZYL-ATOM-COG")
+        self.assertEqual(cog_var["effective_price"], "2099.00")
+
+        # Update atomically via PATCH /store/products/{id}/publish/
+        update_payload = {
+            "product": {"name": "Atomic Atelier Bag v2", "base_price": "1950.00"},
+            "deleted_image_ids": [str(sage_img["id"])],
+            "update_images": [{"id": str(cog_img["id"]), "is_primary": True}],
+            "new_images": [
+                {
+                    "external_url": "/images/bag-satchel-ivory.jpg",
+                    "color_id": str(sage_img["color"]),
+                    "alt_text": "Second Angle",
+                    "is_primary": False,
+                    "sort_order": 2,
+                }
+            ],
+            "deleted_variant_ids": [str(cog_var["id"])],
+            "update_variants": [{"id": str(sage_var["id"]), "stock": 14}],
+            "new_variants": [
+                {
+                    "color_id": str(self.color.id),
+                    "size_id": str(self.size.id),
+                    "sku": "ZYL-ATOM-NEW",
+                    "stock": 5,
+                }
+            ],
+        }
+        update_res = self.client.patch(
+            f"/store/products/{pid}/publish/",
+            {"payload": json.dumps(update_payload)},
+            format="multipart",
+        )
+        self.assertEqual(update_res.status_code, 200)
+        updated_product = update_res.data["product"]
+        self.assertEqual(updated_product["name"], "Atomic Atelier Bag v2")
+        self.assertEqual(updated_product["base_price"], "1950.00")
+        self.assertEqual(len(updated_product["images"]), 2)
+        self.assertTrue(
+            next(i for i in updated_product["images"] if str(i["id"]) == str(cog_img["id"]))[
+                "is_primary"
+            ]
+        )
+        self.assertEqual(
+            next(
+                v for v in updated_product["variants"] if str(v["id"]) == str(sage_var["id"])
+            )["stock"],
+            14,
+        )
+
+    def test_atomic_product_publish_rolls_back_on_validation_error(self):
+        self.client.force_authenticate(user=self.owner)
+        bad_payload = {
+            "draft_colors": [
+                {"temp_id": "draft-c-bad", "name": "Must Rollback Color", "hex_code": "#111111"}
+            ],
+            "product": {
+                "name": "Invalid Price Bag",
+                "product_type": "HANDBAG",
+                "category": str(self.category.id),
+                "base_price": "-10.00",
+            },
+        }
+        res = self.client.post(
+            "/store/products/publish/",
+            {"payload": json.dumps(bad_payload)},
+            format="multipart",
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(Color.objects.filter(name="Must Rollback Color").exists())

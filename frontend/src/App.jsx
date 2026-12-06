@@ -66,6 +66,7 @@ export default function App() {
   const [sortBy, setSortBy] = useState("featured");
 
   const [activeProduct, setActiveProduct] = useState(null);
+  const [activeProductColorId, setActiveProductColorId] = useState(null);
   const [user, setUser] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [toast, setToast] = useState(null);
@@ -255,7 +256,8 @@ export default function App() {
     return list;
   }, [products, activeType, selectedCategory, warmthFilter, searchQuery, sortBy]);
 
-  const handleOpenProduct = async (product) => {
+  const handleOpenProduct = async (product, initialColorId = null) => {
+    setActiveProductColorId(initialColorId || null);
     setActiveProduct(product);
     try {
       const fullDetail = await fetchProductDetail(product.id);
@@ -383,7 +385,11 @@ export default function App() {
           {/* Product Modal */}
           <ProductModal
             product={activeProduct}
-            onClose={() => setActiveProduct(null)}
+            initialColorId={activeProductColorId}
+            onClose={() => {
+              setActiveProduct(null);
+              setActiveProductColorId(null);
+            }}
           />
         </div>
       )}

@@ -3,14 +3,31 @@ import { motion } from "framer-motion";
 import { Sparkles, ArrowRight, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 import { getPrimaryMarketplace } from "../utils/marketplaces";
 import { formatRupees } from "../utils/currency";
-import { getOrderedProductImages } from "../utils/productMedia";
+import {
+  getImagesForColor,
+  getProductColorOptions,
+  resolveActiveVariant,
+} from "../utils/productMedia";
 
 function ShowcaseCard({ product, idx, onQuickView }) {
+  const variants = product.variants || [];
+  const colorOptions = getProductColorOptions(product);
+  const [selectedColorId, setSelectedColorId] = useState(
+    () => colorOptions[0]?.id || null
+  );
   const [activeImgIdx, setActiveImgIdx] = useState(0);
-  const firstVariant = product.variants?.[0] || null;
-  const displayPrice = firstVariant?.effective_price || product.base_price || "0.00";
+
+  const effectiveColorId =
+    (selectedColorId &&
+      colorOptions.some((c) => c.id === selectedColorId) &&
+      selectedColorId) ||
+    colorOptions[0]?.id ||
+    null;
+
+  const activeVariant = resolveActiveVariant(variants, effectiveColorId, null);
+  const displayPrice = activeVariant?.effective_price || product.base_price || "0.00";
   const primaryMarketplace = getPrimaryMarketplace(product);
-  const galleryImages = getOrderedProductImages(product, firstVariant);
+  const galleryImages = getImagesForColor(product, effectiveColorId);
   const safeImgIdx = Math.min(activeImgIdx, Math.max(galleryImages.length - 1, 0));
   const imageUrl = galleryImages[safeImgIdx]?.url;
 
@@ -21,6 +38,8 @@ function ShowcaseCard({ product, idx, onQuickView }) {
       (prev) => (prev + delta + galleryImages.length) % galleryImages.length
     );
   };
+
+  const handleOpenQuickView = () => onQuickView(product, effectiveColorId);
 
   return (
     <motion.article
@@ -37,13 +56,14 @@ function ShowcaseCard({ product, idx, onQuickView }) {
       <div
         className="product-media"
         style={{ aspectRatio: "4 / 4.2" }}
-        onClick={() => onQuickView(product)}
+        onClick={handleOpenQuickView}
       >
         <span className="showcase-index-pill">
           <span>{String(idx + 1).padStart(2, "0")}</span>
           <span>· {product.product_type === "COMFORTER" ? "Bedding" : "Handbag"}</span>
         </span>
         <img
+          key={`${effectiveColorId || "default"}-${galleryImages[safeImgIdx]?.id || safeImgIdx}`}
           src={imageUrl}
           alt={product.name}
           className="editorial-img-zoom"
@@ -66,6 +86,14 @@ function ShowcaseCard({ product, idx, onQuickView }) {
             >
               <ChevronRight size={14} />
             </button>
+            <div className="card-gallery-dots" aria-hidden="true">
+              {galleryImages.slice(0, 6).map((img, i) => (
+                <span
+                  key={img.id || i}
+                  className={`card-gallery-dot ${i === safeImgIdx ? "active" : ""}`}
+                />
+              ))}
+            </div>
           </>
         )}
       </div>
@@ -76,10 +104,7 @@ function ShowcaseCard({ product, idx, onQuickView }) {
             <span className="product-card-category">
               {product.category?.name || "Atelier Edition"}
             </span>
-            <h3
-              onClick={() => onQuickView(product)}
-              className="product-card-title"
-            >
+            <h3 onClick={handleOpenQuickView} className="product-card-title">
               {product.name}
             </h3>
           </div>
@@ -91,6 +116,43 @@ function ShowcaseCard({ product, idx, onQuickView }) {
         <p className="product-card-meta">
           {product.material || product.fill_material || product.description}
         </p>
+
+        {colorOptions.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "0.5rem",
+              marginTop: "0.75rem",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
+              {colorOptions.map((col) => {
+                const isSelected = effectiveColorId === col.id;
+                return (
+                  <button
+                    key={col.id}
+                    type="button"
+                    title={col.name}
+                    aria-label={`Select color ${col.name}`}
+                    onClick={() => {
+                      setSelectedColorId(col.id);
+                      setActiveImgIdx(0);
+                    }}
+                    className="swatch-btn"
+                  >
+                    {isSelected && <span className="swatch-active-ring" />}
+                    <span className="swatch-dot" style={{ backgroundColor: col.hex }} />
+                  </button>
+                );
+              })}
+            </div>
+            <span className="product-variant-count">
+              {colorOptions.find((c) => c.id === effectiveColorId)?.name}
+            </span>
+          </div>
+        )}
 
         <div
           style={{
@@ -123,7 +185,7 @@ function ShowcaseCard({ product, idx, onQuickView }) {
             <motion.button
               whileTap={{ scale: 0.96 }}
               type="button"
-              onClick={() => onQuickView(product)}
+              onClick={handleOpenQuickView}
               className="btn-primary btn-sheen"
               style={{
                 flex: 1,
@@ -139,7 +201,7 @@ function ShowcaseCard({ product, idx, onQuickView }) {
           <motion.button
             whileTap={{ scale: 0.94 }}
             type="button"
-            onClick={() => onQuickView(product)}
+            onClick={handleOpenQuickView}
             className="btn-secondary"
             aria-label={`View ${product.name}`}
             style={{ padding: "0.68rem 0.85rem", fontSize: "0.74rem" }}

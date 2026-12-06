@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from users.serializers import UserSerializer
 from users.throttles import ImageUploadRateThrottle
 from . import models, serializers
+from .publish_utils import execute_product_publish
 from .cache_utils import (
     StorePublicCacheMixin,
     bump_store_cache_version,
@@ -164,6 +165,14 @@ class ProductViewSet(ProtectedDeleteMixin, StorePublicCacheMixin, viewsets.Model
         detail_ser = serializers.ProductDetailSerializer(prefetched)
         return Response(detail_ser.data, status=status.HTTP_201_CREATED)
 
+    def get_throttles(self):
+        throttles = super().get_throttles()
+        if self.action in ("publish_create", "publish_update") and "multipart/form-data" in (
+            getattr(self.request, "content_type", "") or ""
+        ):
+            throttles.append(ImageUploadRateThrottle())
+        return throttles
+
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
@@ -173,6 +182,33 @@ class ProductViewSet(ProtectedDeleteMixin, StorePublicCacheMixin, viewsets.Model
         prefetched = self.get_queryset().get(pk=instance.pk)
         detail_ser = serializers.ProductDetailSerializer(prefetched)
         return Response(detail_ser.data, status=status.HTTP_200_OK)
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="publish",
+        url_name="publish-create",
+        permission_classes=[IsAdminUser],
+        parser_classes=[MultiPartParser, FormParser, JSONParser],
+    )
+    def publish_create(self, request):
+        """Atomically publish a complete drafted product with taxonomy, photos, and variants."""
+        data = execute_product_publish(request, self.get_queryset(), instance=None)
+        return Response(data, status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True,
+        methods=["patch", "post"],
+        url_path="publish",
+        url_name="publish-update",
+        permission_classes=[IsAdminUser],
+        parser_classes=[MultiPartParser, FormParser, JSONParser],
+    )
+    def publish_update(self, request, id=None):
+        """Atomically update a product, its color-linked photos, and its variants."""
+        instance = self.get_object()
+        data = execute_product_publish(request, self.get_queryset(), instance=instance)
+        return Response(data, status=status.HTTP_200_OK)
 
     @action(
         detail=False,

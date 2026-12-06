@@ -104,6 +104,10 @@ export const storeApi = {
     request("/store/products/", { method: "POST", body: JSON.stringify(payload) }),
   updateProduct: (id, payload) =>
     request(`/store/products/${id}/`, { method: "PATCH", body: JSON.stringify(payload) }),
+  publishNewProduct: (formData) =>
+    request("/store/products/publish/", { method: "POST", body: formData }),
+  publishUpdateProduct: (id, formData) =>
+    request(`/store/products/${id}/publish/`, { method: "PATCH", body: formData }),
   deleteProduct: (id) => request(`/store/products/${id}/`, { method: "DELETE" }),
 
   // Categories

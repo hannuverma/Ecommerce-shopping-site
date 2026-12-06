@@ -3,7 +3,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Heart, Eye, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 import { getPrimaryMarketplace } from "../utils/marketplaces";
 import { formatRupees } from "../utils/currency";
-import { getOrderedProductImages } from "../utils/productMedia";
+import {
+  getImagesForColor,
+  getProductColorOptions,
+  resolveActiveVariant,
+} from "../utils/productMedia";
 
 export default function ProductCard({
   product,
@@ -13,13 +17,23 @@ export default function ProductCard({
   onQuickView,
 }) {
   const variants = product.variants || [];
-  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const colorOptions = getProductColorOptions(product);
+  const [selectedColorId, setSelectedColorId] = useState(
+    () => colorOptions[0]?.id || null
+  );
   const [activeImgIdx, setActiveImgIdx] = useState(0);
 
-  const activeVariant = variants[selectedVariantIdx] || null;
+  const effectiveColorId =
+    (selectedColorId &&
+      colorOptions.some((c) => c.id === selectedColorId) &&
+      selectedColorId) ||
+    colorOptions[0]?.id ||
+    null;
+
+  const activeVariant = resolveActiveVariant(variants, effectiveColorId, null);
   const displayPrice = activeVariant?.effective_price || product.base_price || "0.00";
   const primaryMarketplace = getPrimaryMarketplace(product);
-  const galleryImages = getOrderedProductImages(product, activeVariant);
+  const galleryImages = getImagesForColor(product, effectiveColorId);
   const safeImgIdx = Math.min(activeImgIdx, Math.max(galleryImages.length - 1, 0));
   const imageUrl = galleryImages[safeImgIdx]?.url;
 
@@ -31,17 +45,7 @@ export default function ProductCard({
     );
   };
 
-  // Deduplicate colors for swatches
-  const uniqueColors = [];
-  const seenColorNames = new Set();
-  variants.forEach((v, idx) => {
-    const colorName = v.color_detail?.name || v.color?.name;
-    const hex = v.color_detail?.hex_code || v.color?.hex_code || "#A66D4F";
-    if (colorName && !seenColorNames.has(colorName)) {
-      seenColorNames.add(colorName);
-      uniqueColors.push({ idx, name: colorName, hex });
-    }
-  });
+  const handleOpenQuickView = () => onQuickView(product, effectiveColorId);
 
   return (
     <motion.article
@@ -58,8 +62,9 @@ export default function ProductCard({
       className="product-card group"
     >
       {/* Image Frame */}
-      <div className="product-media" onClick={() => onQuickView(product)}>
+      <div className="product-media" onClick={handleOpenQuickView}>
         <motion.img
+          key={`${effectiveColorId || "default"}-${galleryImages[safeImgIdx]?.id || safeImgIdx}`}
           src={imageUrl}
           alt={product.name}
           className="editorial-img-zoom"
@@ -135,7 +140,7 @@ export default function ProductCard({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onQuickView(product);
+              handleOpenQuickView();
             }}
             className="quick-action-btn quick-action-ghost"
           >
@@ -163,7 +168,7 @@ export default function ProductCard({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onQuickView(product);
+                handleOpenQuickView();
               }}
               className="quick-action-btn quick-action-primary"
             >
@@ -181,7 +186,7 @@ export default function ProductCard({
             <span className="product-card-category">
               {product.category?.name || "Atelier Edition"}
             </span>
-            <h3 onClick={() => onQuickView(product)} className="product-card-title">
+            <h3 onClick={handleOpenQuickView} className="product-card-title">
               {product.name}
             </h3>
           </div>
@@ -213,20 +218,20 @@ export default function ProductCard({
             : [product.material, product.closure_type].filter(Boolean).join(" · ")}
         </p>
 
-        {/* Bottom Color Swatches & Variant Count */}
+        {/* Bottom Color Swatches & Option Summary */}
         <div className="product-card-footer">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-            {uniqueColors.map((col) => {
-              const isSelected = selectedVariantIdx === col.idx;
+          <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
+            {colorOptions.map((col) => {
+              const isSelected = effectiveColorId === col.id;
               return (
                 <motion.button
-                  key={col.name}
+                  key={col.id}
                   type="button"
                   title={col.name}
                   aria-label={`Select color ${col.name}`}
                   whileTap={{ scale: 0.85 }}
                   onClick={() => {
-                    setSelectedVariantIdx(col.idx);
+                    setSelectedColorId(col.id);
                     setActiveImgIdx(0);
                   }}
                   className="swatch-btn"
@@ -244,10 +249,16 @@ export default function ProductCard({
             })}
           </div>
 
-          {variants.length > 0 && (
+          {colorOptions.length > 0 ? (
             <span className="product-variant-count">
-              {variants.length} {variants.length === 1 ? "option" : "options"}
+              {colorOptions.find((c) => c.id === effectiveColorId)?.name}
             </span>
+          ) : (
+            variants.length > 0 && (
+              <span className="product-variant-count">
+                {variants.length} {variants.length === 1 ? "option" : "options"}
+              </span>
+            )
           )}
         </div>
       </div>

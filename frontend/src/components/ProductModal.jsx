@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
@@ -11,32 +11,95 @@ import {
 } from "lucide-react";
 import { getPrimaryMarketplace } from "../utils/marketplaces";
 import { formatRupees } from "../utils/currency";
-import { getOrderedProductImages } from "../utils/productMedia";
+import {
+  getImagesForColor,
+  getProductColorOptions,
+  getProductSizeOptions,
+  resolveActiveVariant,
+} from "../utils/productMedia";
 
-function ProductModalDialog({ product, onClose }) {
-  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+function ProductModalDialog({ product, initialColorId, onClose }) {
+  const variants = product.variants || [];
+  const colorOptions = getProductColorOptions(product);
+  const sizeOptions = getProductSizeOptions(product);
+
+  const [selectedColorId, setSelectedColorId] = useState(
+    () =>
+      (initialColorId &&
+        colorOptions.some((c) => c.id === initialColorId) &&
+        initialColorId) ||
+      variants[0]?.color_detail?.id ||
+      colorOptions[0]?.id ||
+      null
+  );
+  const [selectedSizeId, setSelectedSizeId] = useState(
+    () => variants[0]?.size_detail?.id || sizeOptions[0]?.id || null
+  );
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [openAccordion, setOpenAccordion] = useState("specs");
 
-  const variants = product.variants || [];
-  const activeVariant = variants[selectedVariantIdx] || null;
+  const activeVariant = resolveActiveVariant(variants, selectedColorId, selectedSizeId);
+  const effectiveColorId = activeVariant?.color_detail?.id || selectedColorId || null;
+  const effectiveSizeId = activeVariant?.size_detail?.id || selectedSizeId || null;
+  const activeColorObj =
+    colorOptions.find((c) => c.id === effectiveColorId) || colorOptions[0] || null;
+  const activeSizeObj =
+    sizeOptions.find((s) => s.id === effectiveSizeId) || sizeOptions[0] || null;
+
   const price = activeVariant?.effective_price || product.base_price || "0.00";
   const primaryMarketplace = getPrimaryMarketplace(product);
-  const galleryImages = getOrderedProductImages(product, activeVariant);
+  const galleryImages = getImagesForColor(product, effectiveColorId);
   const safeImgIdx = Math.min(activeImgIdx, Math.max(galleryImages.length - 1, 0));
   const currentImage = galleryImages[safeImgIdx];
 
-  const handleSelectVariant = (idx) => {
-    setSelectedVariantIdx(idx);
+  const handleSelectColor = (colorId) => {
+    setSelectedColorId(colorId);
     setActiveImgIdx(0);
+    if (variants.length > 0) {
+      const hasCurrentSize = variants.some(
+        (v) => v.color_detail?.id === colorId && v.size_detail?.id === effectiveSizeId
+      );
+      if (!hasCurrentSize) {
+        const firstForColor = variants.find((v) => v.color_detail?.id === colorId);
+        if (firstForColor?.size_detail?.id) {
+          setSelectedSizeId(firstForColor.size_detail.id);
+        }
+      }
+    }
   };
 
-  const handleCycleImage = (delta) => {
-    if (galleryImages.length <= 1) return;
-    setActiveImgIdx(
-      (prev) => (prev + delta + galleryImages.length) % galleryImages.length
+  const handleSelectSize = (sizeId) => {
+    setSelectedSizeId(sizeId);
+    const hasCurrentColor = variants.some(
+      (v) => v.color_detail?.id === effectiveColorId && v.size_detail?.id === sizeId
     );
+    if (!hasCurrentColor) {
+      const match = variants.find((v) => v.size_detail?.id === sizeId);
+      if (match?.color_detail?.id) {
+        setSelectedColorId(match.color_detail.id);
+        setActiveImgIdx(0);
+      }
+    }
   };
+
+  const handleCycleImage = useCallback(
+    (delta) => {
+      if (galleryImages.length <= 1) return;
+      setActiveImgIdx(
+        (prev) => (prev + delta + galleryImages.length) % galleryImages.length
+      );
+    },
+    [galleryImages.length]
+  );
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "ArrowLeft") handleCycleImage(-1);
+      if (e.key === "ArrowRight") handleCycleImage(1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleCycleImage]);
 
   return (
     <motion.div
@@ -85,20 +148,31 @@ function ProductModalDialog({ product, onClose }) {
           <X size={18} />
         </motion.button>
 
-        {/* Left / Top Visual Gallery Column */}
+        {/* Left / Top Visual Gallery Column (strictly scoped to selected color) */}
         <div className="detail-modal-visual">
           <div className="detail-modal-stage">
             <AnimatePresence mode="wait" initial={false}>
               <motion.img
-                key={currentImage?.id || currentImage?.url}
+                key={`${effectiveColorId || "default"}-${currentImage?.id || currentImage?.url}`}
                 src={currentImage?.url}
                 alt={currentImage?.alt || product.name}
                 initial={{ opacity: 0.35 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0.35 }}
-                transition={{ duration: 0.22 }}
+                transition={{ duration: 0.2 }}
               />
             </AnimatePresence>
+
+            {activeColorObj && (
+              <span className="detail-modal-color-pill">
+                <span
+                  className="detail-modal-color-pill-dot"
+                  style={{ backgroundColor: activeColorObj.hex }}
+                  aria-hidden="true"
+                />
+                <span>{activeColorObj.name}</span>
+              </span>
+            )}
 
             {galleryImages.length > 1 && (
               <>
@@ -126,7 +200,11 @@ function ProductModalDialog({ product, onClose }) {
           </div>
 
           {galleryImages.length > 1 && (
-            <div className="detail-modal-thumbs" role="tablist" aria-label="Product photos">
+            <div
+              className="detail-modal-thumbs"
+              role="tablist"
+              aria-label={`${activeColorObj?.name || "Product"} photos`}
+            >
               {galleryImages.map((img, idx) => {
                 const isActive = idx === safeImgIdx;
                 return (
@@ -137,16 +215,9 @@ function ProductModalDialog({ product, onClose }) {
                     aria-selected={isActive}
                     onClick={() => setActiveImgIdx(idx)}
                     className={`detail-modal-thumb ${isActive ? "active" : ""}`}
-                    title={img.colorName ? `${img.colorName}` : img.alt}
+                    title={img.alt || activeColorObj?.name || product.name}
                   >
                     <img src={img.url} alt={img.alt || product.name} />
-                    {img.colorHex && (
-                      <span
-                        className="detail-modal-thumb-dot"
-                        style={{ backgroundColor: img.colorHex }}
-                        aria-hidden="true"
-                      />
-                    )}
                   </button>
                 );
               })}
@@ -154,7 +225,7 @@ function ProductModalDialog({ product, onClose }) {
           )}
         </div>
 
-        {/* Right / Bottom Info & Variant Controls */}
+        {/* Right / Bottom Info & Amazon-Style Color & Size Controls */}
         <div className="detail-modal-content">
           <span
             style={{
@@ -199,37 +270,36 @@ function ProductModalDialog({ product, onClose }) {
             </motion.div>
           </AnimatePresence>
 
-          <p
-            style={{
-              fontSize: "0.9rem",
-              color: "var(--text-secondary)",
-              marginTop: "0.9rem",
-              lineHeight: 1.65,
-            }}
-          >
-            {product.description}
-          </p>
+          {product.description && (
+            <p
+              style={{
+                fontSize: "0.9rem",
+                color: "var(--text-secondary)",
+                marginTop: "0.9rem",
+                lineHeight: 1.65,
+              }}
+            >
+              {product.description}
+            </p>
+          )}
 
-          {/* Variant / Option Selector */}
-          {variants.length > 0 && (
-            <div style={{ marginTop: "1.4rem" }}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "0.78rem",
-                  marginBottom: "0.6rem",
-                  gap: "0.5rem",
-                }}
-              >
-                <span style={{ fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                  Select {product.product_type === "COMFORTER" ? "Size & Finish" : "Color & Size"}
+          {/* Color Swatch Selector */}
+          {colorOptions.length > 0 && (
+            <div style={{ marginTop: "1.35rem" }}>
+              <div className="modal-option-header">
+                <span>
+                  Color:{" "}
+                  <strong style={{ color: "var(--text-primary)" }}>
+                    {activeColorObj?.name || "Classic"}
+                  </strong>
                 </span>
                 {activeVariant && (
                   <span
                     style={{
                       color: activeVariant.stock > 0 ? "var(--accent-sage)" : "#b54b4b",
                       fontWeight: 500,
+                      textTransform: "none",
+                      letterSpacing: "normal",
                     }}
                   >
                     {activeVariant.stock > 0 ? `${activeVariant.stock} in stock` : "Sold out"}
@@ -237,48 +307,86 @@ function ProductModalDialog({ product, onClose }) {
                 )}
               </div>
 
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.55rem" }}>
-                {variants.map((v, idx) => {
-                  const selected = idx === selectedVariantIdx;
-                  const colorName = v.color_detail?.name || "Classic";
-                  const sizeName = v.size_detail?.name || "Standard";
-                  const hex = v.color_detail?.hex_code || "#A66D4F";
+              <div className="modal-color-grid">
+                {colorOptions.map((col) => {
+                  const selected = col.id === effectiveColorId;
+                  return (
+                    <motion.button
+                      key={col.id}
+                      whileTap={{ scale: 0.96 }}
+                      type="button"
+                      onClick={() => handleSelectColor(col.id)}
+                      className={`modal-color-chip ${selected ? "active" : ""}`}
+                      aria-pressed={selected}
+                    >
+                      {col.thumbUrl ? (
+                        <img
+                          src={col.thumbUrl}
+                          alt={col.name}
+                          className="modal-color-chip-thumb"
+                        />
+                      ) : (
+                        <span
+                          className="modal-color-chip-dot"
+                          style={{ backgroundColor: col.hex }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="modal-color-chip-meta">
+                        <span
+                          className="modal-color-chip-mini-dot"
+                          style={{ backgroundColor: col.hex }}
+                          aria-hidden="true"
+                        />
+                        <span>{col.name}</span>
+                      </span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Size Selector */}
+          {sizeOptions.length > 0 && (
+            <div style={{ marginTop: "1.1rem" }}>
+              <div className="modal-option-header">
+                <span>
+                  Size:{" "}
+                  <strong style={{ color: "var(--text-primary)" }}>
+                    {activeSizeObj?.name || "Standard"}
+                  </strong>
+                </span>
+              </div>
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                {sizeOptions.map((size) => {
+                  const selected = size.id === effectiveSizeId;
+                  const availableInCurrentColor =
+                    !effectiveColorId ||
+                    variants.some(
+                      (v) =>
+                        v.color_detail?.id === effectiveColorId &&
+                        v.size_detail?.id === size.id
+                    );
 
                   return (
                     <motion.button
-                      key={v.id}
+                      key={size.id}
                       whileTap={{ scale: 0.95 }}
                       type="button"
-                      onClick={() => handleSelectVariant(idx)}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                        padding: "0.5rem 0.9rem",
-                        borderRadius: "999px",
-                        border: selected
-                          ? "1.5px solid var(--text-primary)"
-                          : "1px solid var(--border-strong)",
-                        backgroundColor: selected ? "var(--text-primary)" : "transparent",
-                        color: selected ? "var(--bg-primary)" : "var(--text-primary)",
-                        fontSize: "0.78rem",
-                        fontWeight: 500,
-                        transition: "background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease",
-                      }}
+                      onClick={() => handleSelectSize(size.id)}
+                      aria-pressed={selected}
+                      title={
+                        availableInCurrentColor
+                          ? size.name
+                          : `${size.name} (switches color)`
+                      }
+                      className={`modal-size-pill ${selected ? "active" : ""} ${
+                        !availableInCurrentColor ? "cross-color" : ""
+                      }`}
                     >
-                      <span
-                        style={{
-                          width: "12px",
-                          height: "12px",
-                          borderRadius: "50%",
-                          backgroundColor: hex,
-                          border: "1px solid rgba(255,255,255,0.45)",
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span>
-                        {sizeName} · {colorName}
-                      </span>
+                      {size.name}
                     </motion.button>
                   );
                 })}
@@ -425,7 +533,7 @@ function ProductModalDialog({ product, onClose }) {
   );
 }
 
-export default function ProductModal({ product, onClose }) {
+export default function ProductModal({ product, initialColorId = null, onClose }) {
   useEffect(() => {
     if (!product) return undefined;
     const prevOverflow = document.body.style.overflow;
@@ -446,6 +554,7 @@ export default function ProductModal({ product, onClose }) {
         <ProductModalDialog
           key={product.id}
           product={product}
+          initialColorId={initialColorId}
           onClose={onClose}
         />
       )}
