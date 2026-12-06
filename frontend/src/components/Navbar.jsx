@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
-import { motion, useScroll, useMotionValueEvent, AnimatePresence } from "framer-motion";
-import { Search, Heart, Menu, X, ArrowRight, SlidersHorizontal } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Search, Heart, Menu, X, SlidersHorizontal } from "lucide-react";
 
 const NAV_ITEMS = [
-  { id: "ALL", label: "Collection", sub: "01" },
-  { id: "HANDBAG", label: "Handbags", sub: "02" },
-  { id: "COMFORTER", label: "Comforters", sub: "03" },
-  { id: "ATELIER", label: "Atelier", sub: "04" },
+  { id: "ALL", label: "All" },
+  { id: "HANDBAG", label: "Handbags" },
+  { id: "COMFORTER", label: "Comforters" },
+  { id: "ABOUT", label: "About" },
 ];
 
 export default function Navbar({
@@ -19,16 +19,16 @@ export default function Navbar({
   announcements = [],
   announcementEnabled = true,
 }) {
-  const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeNav, setActiveNav] = useState("ALL");
 
-  useMotionValueEvent(scrollY, "change", (latest) => {
-    setScrolled(latest > 28);
-  });
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
-  // Lock body scroll when full-screen mobile drawer is open
   useEffect(() => {
     if (!mobileMenuOpen) return undefined;
     const prevOverflow = document.body.style.overflow;
@@ -41,15 +41,15 @@ export default function Navbar({
   const handleNavClick = (item) => {
     setActiveNav(item.id);
     setMobileMenuOpen(false);
-    if (item.id === "ATELIER") {
+    if (item.id === "ABOUT") {
       setTimeout(() => {
         document.getElementById("atelier")?.scrollIntoView({ behavior: "smooth" });
-      }, 120);
+      }, 80);
     } else {
       onSelectType(item.id);
       setTimeout(() => {
         document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" });
-      }, 120);
+      }, 80);
     }
   };
 
@@ -59,41 +59,32 @@ export default function Navbar({
 
   return (
     <>
-      {/* Dynamic Announcement Marquee */}
-      <AnimatePresence initial={false}>
-        {showAnnouncementBar && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="announcement-bar"
-          >
-            <div className="marquee-track">
-              {[0, 1].map((dup) => (
-                <div key={dup} style={{ display: "flex" }}>
-                  {activeAnnouncements.map((item) => (
-                    <span key={`${dup}-${item.id}`} className="announcement-item">
-                      {item.text} <span className="announcement-dot" />
-                    </span>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {showAnnouncementBar && (
+        <div className="announcement-bar">
+          <div className="marquee-track">
+            {[0, 1].map((dup) => (
+              <div key={dup} style={{ display: "flex" }}>
+                {activeAnnouncements.map((item) => (
+                  <span key={`${dup}-${item.id}`} className="announcement-item">
+                    {item.text} <span className="announcement-dot" />
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
-      {/* Main Sticky Header */}
+      {/* Main Header */}
       <header className={`site-header ${scrolled ? "scrolled" : ""}`}>
         <div className="section-container nav-inner">
           {/* Left Navigation (Desktop) */}
           <nav className="nav-links" aria-label="Primary Navigation">
             {NAV_ITEMS.map((item) => {
               const isSelected =
-                item.id === "ATELIER"
-                  ? activeNav === "ATELIER"
-                  : activeType === item.id && activeNav !== "ATELIER";
+                item.id === "ABOUT"
+                  ? activeNav === "ABOUT"
+                  : activeType === item.id && activeNav !== "ABOUT";
               return (
                 <button
                   key={item.id}
@@ -102,69 +93,57 @@ export default function Navbar({
                   className={`nav-link-btn ${isSelected ? "active" : ""}`}
                 >
                   {item.label}
-                  {isSelected && (
-                    <motion.span
-                      layoutId="nav-active-underline"
-                      className="nav-active-bar"
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    />
-                  )}
+                  {isSelected && <span className="nav-active-bar" />}
                 </button>
               );
             })}
           </nav>
 
           {/* Left Mobile Menu Trigger */}
-          <motion.button
-            whileTap={{ scale: 0.9 }}
+          <button
             type="button"
             className="icon-pill-btn mobile-menu-btn"
             aria-label="Open Navigation Menu"
             onClick={() => setMobileMenuOpen(true)}
           >
-            <Menu size={21} strokeWidth={1.7} />
-          </motion.button>
+            <Menu size={20} strokeWidth={1.8} />
+          </button>
 
           {/* Center Brand */}
           <a href="#top" className="brand-logo" onClick={() => setActiveNav("ALL")}>
             <span className="brand-title">Zylnora</span>
-            <span className="brand-sub">Leather &amp; Down Atelier</span>
           </a>
 
           {/* Right Utility Actions */}
           <div className="nav-actions">
             {isOwner && (
-              <motion.button
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.94 }}
+              <button
                 type="button"
                 onClick={onOpenAdmin}
                 className="icon-pill-btn"
-                title="Open Owner Admin Studio"
+                title="Open Store Admin"
                 style={{
-                  backgroundColor: "rgba(166, 109, 79, 0.14)",
-                  color: "var(--accent-cognac)",
-                  border: "1px solid rgba(166, 109, 79, 0.28)",
+                  backgroundColor: "var(--bg-secondary)",
+                  border: "1px solid var(--border-strong)",
                   fontWeight: 600,
                 }}
               >
-                <SlidersHorizontal size={15} strokeWidth={2} />
-                <span className="admin-nav-btn-label" style={{ fontSize: "0.72rem", letterSpacing: "0.08em", textTransform: "uppercase" }}>
+                <SlidersHorizontal size={15} strokeWidth={1.8} />
+                <span className="admin-nav-btn-label" style={{ fontSize: "0.78rem" }}>
                   Admin
                 </span>
-              </motion.button>
+              </button>
             )}
 
-            <motion.button
-              whileTap={{ scale: 0.9 }}
+            <button
               type="button"
               onClick={onFocusSearch}
               className="icon-pill-btn"
               aria-label="Search catalog"
               title="Search catalog"
             >
-              <Search size={18} strokeWidth={1.7} />
-            </motion.button>
+              <Search size={18} strokeWidth={1.8} />
+            </button>
 
             <div
               className="icon-pill-btn wishlist-nav-btn"
@@ -173,63 +152,45 @@ export default function Navbar({
             >
               <Heart
                 size={18}
-                strokeWidth={1.7}
-                fill={wishlistCount > 0 ? "var(--accent-cognac)" : "none"}
-                color={wishlistCount > 0 ? "var(--accent-cognac)" : "currentColor"}
+                strokeWidth={1.8}
+                fill={wishlistCount > 0 ? "var(--text-primary)" : "none"}
+                color="currentColor"
               />
               {wishlistCount > 0 && (
-                <motion.span
-                  key={wishlistCount}
-                  initial={{ scale: 0.6 }}
-                  animate={{ scale: 1 }}
-                  className="tabular-nums"
-                  style={{ fontSize: "0.75rem", fontWeight: 600 }}
-                >
+                <span className="tabular-nums" style={{ fontSize: "0.76rem", fontWeight: 600 }}>
                   {wishlistCount}
-                </motion.span>
+                </span>
               )}
             </div>
           </div>
         </div>
       </header>
 
-      {/* Fullscreen Editorial Mobile Menu */}
+      {/* Clean Mobile Menu */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
-            initial={{ opacity: 0, clipPath: "inset(0 0 100% 0)" }}
-            animate={{ opacity: 1, clipPath: "inset(0 0 0% 0)" }}
-            exit={{ opacity: 0, clipPath: "inset(0 0 100% 0)" }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
             className="mobile-menu-overlay"
             role="dialog"
             aria-modal="true"
             aria-label="Mobile Navigation"
           >
             <div className="mobile-menu-header">
-              <span
-                style={{
-                  fontSize: "0.68rem",
-                  letterSpacing: "0.22em",
-                  textTransform: "uppercase",
-                  color: "var(--accent-cognac)",
-                  fontWeight: 600,
-                }}
-              >
-                Atelier Menu
-              </span>
-              <span className="brand-title" style={{ fontSize: "1.15rem" }}>
+              <span className="brand-title" style={{ fontSize: "1.1rem" }}>
                 Zylnora
               </span>
-              <motion.button
-                whileTap={{ scale: 0.9, rotate: 90 }}
+              <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close Menu"
                 style={{
                   width: "36px",
                   height: "36px",
-                  borderRadius: "50%",
+                  borderRadius: "8px",
                   backgroundColor: "var(--bg-secondary)",
                   display: "flex",
                   alignItems: "center",
@@ -237,57 +198,30 @@ export default function Navbar({
                 }}
               >
                 <X size={18} />
-              </motion.button>
+              </button>
             </div>
 
             <div className="mobile-menu-body">
               <div>
-                {NAV_ITEMS.map((item, idx) => {
+                {NAV_ITEMS.map((item) => {
                   const isSelected =
-                    item.id === "ATELIER"
-                      ? activeNav === "ATELIER"
-                      : activeType === item.id && activeNav !== "ATELIER";
+                    item.id === "ABOUT"
+                      ? activeNav === "ABOUT"
+                      : activeType === item.id && activeNav !== "ABOUT";
                   return (
-                    <motion.button
+                    <button
                       key={item.id}
                       type="button"
-                      initial={{ opacity: 0, x: -18 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{
-                        duration: 0.4,
-                        delay: 0.08 + idx * 0.06,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                      whileTap={{ scale: 0.98 }}
                       onClick={() => handleNavClick(item)}
                       className={`mobile-menu-link ${isSelected ? "active" : ""}`}
                     >
-                      <span style={{ display: "flex", alignItems: "baseline", gap: "0.85rem" }}>
-                        <span
-                          style={{
-                            fontFamily: "var(--font-sans)",
-                            fontSize: "0.7rem",
-                            letterSpacing: "0.14em",
-                            color: "var(--text-muted)",
-                          }}
-                        >
-                          {item.sub}
-                        </span>
-                        <span>{item.label}</span>
-                      </span>
-                      <ArrowRight size={18} strokeWidth={1.6} />
-                    </motion.button>
+                      <span>{item.label}</span>
+                    </button>
                   );
                 })}
               </div>
 
-              {/* Mobile Quick Utilities */}
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                className="mobile-menu-footer"
-              >
+              <div className="mobile-menu-footer">
                 {isOwner && (
                   <button
                     type="button"
@@ -295,15 +229,11 @@ export default function Navbar({
                       setMobileMenuOpen(false);
                       onOpenAdmin();
                     }}
-                    className="btn-secondary"
-                    style={{
-                      width: "100%",
-                      borderColor: "var(--accent-cognac)",
-                      color: "var(--accent-cognac)",
-                    }}
+                    className="btn-primary"
+                    style={{ width: "100%" }}
                   >
                     <SlidersHorizontal size={16} />
-                    <span>Open Owner Admin Studio</span>
+                    <span>Open Store Admin</span>
                   </button>
                 )}
 
@@ -313,21 +243,11 @@ export default function Navbar({
                     setMobileMenuOpen(false);
                     onFocusSearch();
                   }}
-                  style={{
-                    width: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "0.5rem",
-                    padding: "0.85rem 1rem",
-                    borderRadius: "12px",
-                    backgroundColor: "var(--bg-secondary)",
-                    fontSize: "0.82rem",
-                    fontWeight: 500,
-                  }}
+                  className="btn-secondary"
+                  style={{ width: "100%" }}
                 >
                   <Search size={16} />
-                  <span>Search Pieces</span>
+                  <span>Search Products</span>
                 </button>
 
                 <div
@@ -336,23 +256,22 @@ export default function Navbar({
                     alignItems: "center",
                     justifyContent: "space-between",
                     padding: "0.75rem 1rem",
-                    borderRadius: "12px",
+                    borderRadius: "10px",
                     border: "1px solid var(--border-subtle)",
-                    fontSize: "0.8rem",
+                    fontSize: "0.82rem",
                     color: "var(--text-secondary)",
                   }}
                 >
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
                     <Heart
                       size={15}
-                      fill={wishlistCount > 0 ? "var(--accent-cognac)" : "none"}
-                      color={wishlistCount > 0 ? "var(--accent-cognac)" : "currentColor"}
+                      fill={wishlistCount > 0 ? "var(--text-primary)" : "none"}
                     />
                     <span>Saved Wishlist</span>
                   </span>
-                  <strong style={{ color: "var(--text-primary)" }}>{wishlistCount} pieces</strong>
+                  <strong style={{ color: "var(--text-primary)" }}>{wishlistCount} items</strong>
                 </div>
-              </motion.div>
+              </div>
             </div>
           </motion.div>
         )}

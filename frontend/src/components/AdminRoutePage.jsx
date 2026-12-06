@@ -28,9 +28,9 @@ export default function AdminRoutePage({
             className="skeleton-shimmer"
             style={{ width: "48px", height: "48px", borderRadius: "50%", margin: "0 auto 1rem" }}
           />
-          <h2 style={{ fontSize: "1.65rem", fontWeight: 400 }}>Zylnora Owner Portal</h2>
-          <p style={{ fontSize: "0.88rem", color: "var(--text-secondary)", marginTop: "0.4rem" }}>
-            Verifying encrypted session...
+          <h2 style={{ fontSize: "1.35rem", fontWeight: 600 }}>Zylnora Store Admin</h2>
+          <p style={{ fontSize: "0.86rem", color: "var(--text-secondary)", marginTop: "0.35rem" }}>
+            Checking login session...
           </p>
         </div>
       </div>
@@ -168,9 +168,9 @@ export default function AdminRoutePage({
               >
                 <Lock size={19} />
               </div>
-              <h1 style={{ fontSize: "2rem", fontWeight: 400 }}>Zylnora Owner Sign In</h1>
+              <h1 style={{ fontSize: "1.45rem", fontWeight: 700 }}>Admin Sign In</h1>
               <p style={{ fontSize: "0.86rem", color: "var(--text-secondary)", marginTop: "0.3rem" }}>
-                Sign in with your staff or superuser credentials to manage products, showcase items, and announcements.
+                Sign in with your admin credentials to manage products, featured items, and announcements.
               </p>
             </div>
 
@@ -220,7 +220,7 @@ export default function AdminRoutePage({
                 className="btn-primary btn-sheen"
                 style={{ width: "100%", marginTop: "0.25rem" }}
               >
-                {submitting ? "Signing in..." : "Enter Owner Studio"}
+                {submitting ? "Signing in..." : "Sign In"}
               </motion.button>
             </form>
           </>

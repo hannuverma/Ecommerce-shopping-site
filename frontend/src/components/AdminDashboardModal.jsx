@@ -644,26 +644,26 @@ function AdminDashboardContent({
       onClick={isRouteView ? undefined : (e) => e.stopPropagation()}
       className="admin-studio-shell"
     >
-      {/* Top Admin Studio Header */}
+      {/* Top Admin Header */}
       <div className="admin-studio-header">
         <div>
           <span
             style={{
-              fontSize: "0.66rem",
-              letterSpacing: "0.2em",
+              fontSize: "0.7rem",
+              letterSpacing: "0.06em",
               textTransform: "uppercase",
-              color: "var(--accent-brass)",
+              color: "#9ca3af",
               fontWeight: 600,
             }}
           >
-            Zylnora · Owner Console
+            Zylnora Admin
           </span>
-          <h2 style={{ fontSize: "clamp(1.35rem, 2.5vw, 1.75rem)", fontWeight: 400 }}>
-            Store &amp; Showcase Studio
+          <h2 style={{ fontSize: "clamp(1.15rem, 2vw, 1.4rem)", fontWeight: 600 }}>
+            Store Management
           </h2>
         </div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.55rem" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
           <button
             type="button"
             onClick={syncAll}
@@ -672,11 +672,11 @@ function AdminDashboardContent({
               display: "inline-flex",
               alignItems: "center",
               gap: "0.4rem",
-              padding: "0.48rem 0.9rem",
-              borderRadius: "999px",
-              backgroundColor: "rgba(255,255,255,0.1)",
-              color: "#faf7f2",
-              fontSize: "0.75rem",
+              padding: "0.44rem 0.85rem",
+              borderRadius: "8px",
+              backgroundColor: "rgba(255,255,255,0.12)",
+              color: "#ffffff",
+              fontSize: "0.78rem",
             }}
           >
             <RefreshCw size={14} />
@@ -692,11 +692,11 @@ function AdminDashboardContent({
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "0.4rem",
-                  padding: "0.48rem 0.95rem",
-                  borderRadius: "999px",
-                  backgroundColor: "var(--accent-brass)",
-                  color: "#1b1917",
-                  fontSize: "0.75rem",
+                  padding: "0.44rem 0.9rem",
+                  borderRadius: "8px",
+                  backgroundColor: "#ffffff",
+                  color: "#111827",
+                  fontSize: "0.78rem",
                   fontWeight: 600,
                 }}
               >
@@ -711,11 +711,11 @@ function AdminDashboardContent({
                     display: "inline-flex",
                     alignItems: "center",
                     gap: "0.35rem",
-                    padding: "0.48rem 0.85rem",
-                    borderRadius: "999px",
+                    padding: "0.44rem 0.85rem",
+                    borderRadius: "8px",
                     backgroundColor: "rgba(255,255,255,0.12)",
-                    color: "#faf7f2",
-                    fontSize: "0.75rem",
+                    color: "#ffffff",
+                    fontSize: "0.78rem",
                   }}
                 >
                   <LogOut size={14} />
@@ -727,13 +727,13 @@ function AdminDashboardContent({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Admin Studio"
+              aria-label="Close Admin"
               style={{
-                width: "36px",
-                height: "36px",
-                borderRadius: "50%",
+                width: "34px",
+                height: "34px",
+                borderRadius: "8px",
                 backgroundColor: "rgba(255,255,255,0.12)",
-                color: "#faf7f2",
+                color: "#ffffff",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -907,7 +907,7 @@ function AdminDashboardContent({
                           />
                           <div>
                             <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
-                              <strong style={{ fontFamily: "var(--font-serif)", fontSize: "1.18rem", fontWeight: 500 }}>
+                              <strong style={{ fontSize: "1.05rem", fontWeight: 600 }}>
                                 {p.name}
                               </strong>
                               {!p.is_active && (

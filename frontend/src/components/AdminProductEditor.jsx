@@ -990,7 +990,7 @@ export default function AdminProductEditor({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Le Petit Atelier Bag"
+              placeholder="Classic Tote Bag"
               className="admin-input"
             />
           </div>
@@ -1081,8 +1081,8 @@ export default function AdminProductEditor({
               onChange={(e) => setMaterial(e.target.value)}
               placeholder={
                 productType === "COMFORTER"
-                  ? "100% Austrian Cotton Batiste"
-                  : "Full-Grain Italian Calfskin"
+                  ? "100% Cotton"
+                  : "Genuine Leather / Faux Leather"
               }
               className="admin-input"
             />
@@ -1117,7 +1117,7 @@ export default function AdminProductEditor({
                   type="text"
                   value={closureType}
                   onChange={(e) => setClosureType(e.target.value)}
-                  placeholder="Brushed Brass Turn-Lock"
+                  placeholder="Magnetic Snap / Zipper"
                   className="admin-input"
                 />
               </div>
@@ -1130,7 +1130,7 @@ export default function AdminProductEditor({
                   type="text"
                   value={fillMaterial}
                   onChange={(e) => setFillMaterial(e.target.value)}
-                  placeholder="750 Fill Power European White Goose Down"
+                  placeholder="Microfiber / Cotton Down Alternative"
                   className="admin-input"
                 />
               </div>
@@ -1168,7 +1168,7 @@ export default function AdminProductEditor({
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe craftsmanship, tactile feel, and interior details..."
+            placeholder="Describe product features, compartments, or comfort..."
             className="admin-textarea"
           />
         </div>
@@ -1179,7 +1179,7 @@ export default function AdminProductEditor({
             type="text"
             value={careInstructions}
             onChange={(e) => setCareInstructions(e.target.value)}
-            placeholder="Condition with neutral beeswax balm or delicate cold wash..."
+            placeholder="Wipe with a clean damp cloth or gentle wash..."
             className="admin-input"
           />
         </div>

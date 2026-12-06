@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { Heart, Eye, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 import { getPrimaryMarketplace } from "../utils/marketplaces";
 import { formatRupees } from "../utils/currency";
@@ -11,7 +10,6 @@ import {
 
 export default function ProductCard({
   product,
-  index,
   isWishlisted,
   onToggleWishlist,
   onQuickView,
@@ -48,27 +46,14 @@ export default function ProductCard({
   const handleOpenQuickView = () => onQuickView(product, effectiveColorId);
 
   return (
-    <motion.article
-      layout
-      initial={{ opacity: 0, y: 28, scale: 0.97 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.94 }}
-      viewport={{ once: true, amount: 0.08 }}
-      transition={{
-        duration: 0.55,
-        delay: (index % 3) * 0.08,
-        ease: [0.22, 1, 0.36, 1],
-      }}
-      className="product-card group"
-    >
+    <article className="product-card group">
       {/* Image Frame */}
       <div className="product-media" onClick={handleOpenQuickView}>
-        <motion.img
+        <img
           key={`${effectiveColorId || "default"}-${galleryImages[safeImgIdx]?.id || safeImgIdx}`}
           src={imageUrl}
           alt={product.name}
           className="editorial-img-zoom"
-          whileTap={{ scale: 0.985 }}
         />
 
         {/* Type Tag */}
@@ -78,7 +63,7 @@ export default function ProductCard({
             color:
               product.product_type === "COMFORTER"
                 ? "var(--accent-sage)"
-                : "var(--accent-cognac)",
+                : "var(--text-primary)",
           }}
         >
           {product.product_type_display ||
@@ -86,8 +71,7 @@ export default function ProductCard({
         </div>
 
         {/* Wishlist Heart */}
-        <motion.button
-          whileTap={{ scale: 1.35 }}
+        <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
@@ -99,10 +83,10 @@ export default function ProductCard({
           <Heart
             size={15}
             strokeWidth={1.8}
-            fill={isWishlisted ? "var(--accent-cognac)" : "none"}
-            color={isWishlisted ? "var(--accent-cognac)" : "var(--text-primary)"}
+            fill={isWishlisted ? "var(--text-primary)" : "none"}
+            color="var(--text-primary)"
           />
-        </motion.button>
+        </button>
 
         {galleryImages.length > 1 && (
           <>
@@ -132,51 +116,6 @@ export default function ProductCard({
             </div>
           </>
         )}
-
-        {/* Floating Quick Actions */}
-        <div className="product-quick-bar">
-          <motion.button
-            whileTap={{ scale: 0.94 }}
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleOpenQuickView();
-            }}
-            className="quick-action-btn quick-action-ghost"
-          >
-            <Eye size={14} />
-            <span className="quick-label-text">Quick View</span>
-          </motion.button>
-
-          {primaryMarketplace ? (
-            <motion.a
-              whileTap={{ scale: 0.94 }}
-              href={primaryMarketplace.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="quick-action-btn quick-action-primary"
-              style={{ textDecoration: "none" }}
-              aria-label={`Buy ${product.name}`}
-            >
-              <ExternalLink size={13} />
-              <span>Buy Now</span>
-            </motion.a>
-          ) : (
-            <motion.button
-              whileTap={{ scale: 0.94 }}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenQuickView();
-              }}
-              className="quick-action-btn quick-action-primary"
-            >
-              <ExternalLink size={13} />
-              <span>Buy Now</span>
-            </motion.button>
-          )}
-        </div>
       </div>
 
       {/* Product Card Body */}
@@ -184,28 +123,18 @@ export default function ProductCard({
         <div className="product-card-header">
           <div style={{ minWidth: 0 }}>
             <span className="product-card-category">
-              {product.category?.name || "Atelier Edition"}
+              {product.category?.name || "Collection"}
             </span>
             <h3 onClick={handleOpenQuickView} className="product-card-title">
               {product.name}
             </h3>
           </div>
 
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={displayPrice}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.2 }}
-              className="tabular-nums product-card-price"
-            >
-              {formatRupees(displayPrice)}
-            </motion.span>
-          </AnimatePresence>
+          <span className="tabular-nums product-card-price">
+            {formatRupees(displayPrice)}
+          </span>
         </div>
 
-        {/* Material / Warmth Metadata Line */}
         <p className="product-card-meta">
           {product.product_type === "COMFORTER"
             ? [
@@ -224,27 +153,20 @@ export default function ProductCard({
             {colorOptions.map((col) => {
               const isSelected = effectiveColorId === col.id;
               return (
-                <motion.button
+                <button
                   key={col.id}
                   type="button"
                   title={col.name}
                   aria-label={`Select color ${col.name}`}
-                  whileTap={{ scale: 0.85 }}
                   onClick={() => {
                     setSelectedColorId(col.id);
                     setActiveImgIdx(0);
                   }}
                   className="swatch-btn"
                 >
-                  {isSelected && (
-                    <motion.span
-                      layoutId={`swatch-ring-${product.id}`}
-                      className="swatch-active-ring"
-                      transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                    />
-                  )}
+                  {isSelected && <span className="swatch-active-ring" />}
                   <span className="swatch-dot" style={{ backgroundColor: col.hex }} />
-                </motion.button>
+                </button>
               );
             })}
           </div>
@@ -261,7 +183,41 @@ export default function ProductCard({
             )
           )}
         </div>
+
+        {/* Clean Action Row */}
+        <div className="product-card-actions">
+          <button
+            type="button"
+            onClick={handleOpenQuickView}
+            className="card-action-btn card-action-ghost"
+          >
+            <Eye size={14} />
+            <span>View</span>
+          </button>
+
+          {primaryMarketplace ? (
+            <a
+              href={primaryMarketplace.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="card-action-btn card-action-primary"
+              aria-label={`Buy ${product.name}`}
+            >
+              <ExternalLink size={13} />
+              <span>Buy Now</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={handleOpenQuickView}
+              className="card-action-btn card-action-primary"
+            >
+              <ExternalLink size={13} />
+              <span>Buy Now</span>
+            </button>
+          )}
+        </div>
       </div>
-    </motion.article>
+    </article>
   );
 }

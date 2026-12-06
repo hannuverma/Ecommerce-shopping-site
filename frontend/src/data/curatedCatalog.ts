@@ -88,12 +88,12 @@ export interface ShowcaseSettings {
 
 export const DEFAULT_SHOWCASE_SETTINGS: ShowcaseSettings = {
   announcement_enabled: true,
-  hero_eyebrow: "Autumn / Winter Atelier Collection",
-  hero_pairing_label: "Curated Pairing",
-  hero_pairing_title: "Le Grand Solis Tote & Nuage Ivory Down",
-  hero_pairing_subtitle: "Crafted in small seasonal batches with natural materials.",
-  showcase_heading: "Atelier Showcase",
-  showcase_subheading: "Signature seasonal pieces curated directly by the house.",
+  hero_eyebrow: "Handbags & Bedding Collection",
+  hero_pairing_label: "Featured",
+  hero_pairing_title: "Totes, Crossbodies & All-Season Comforters",
+  hero_pairing_subtitle: "Available in multiple colors and sizes.",
+  showcase_heading: "Featured Products",
+  showcase_subheading: "Popular handbags and comforters available right now.",
 };
 
 interface PaginatedResponse<T> {
